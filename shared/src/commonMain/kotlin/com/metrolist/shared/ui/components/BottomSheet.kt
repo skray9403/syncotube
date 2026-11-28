@@ -310,9 +310,11 @@ fun BottomSheet(
                     translationY = y
                     val bounds = container?.bounds
                     val style = container?.style
+                    val backP = backProgress?.value ?: 0f
+                    val effectiveMorphP = (state.progress * (1f - backP * 0.58f)).coerceIn(0f, 1f)
                     shape =
                         if (bounds != null && style != null) {
-                            outlineCache.shape(bounds, style, state.progress.coerceIn(0f, 1f))
+                            outlineCache.shape(bounds, style, effectiveMorphP)
                         } else {
                             BottomSheetClipShape(
                                 progress = state.progress,

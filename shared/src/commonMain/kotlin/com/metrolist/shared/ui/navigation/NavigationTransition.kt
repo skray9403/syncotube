@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,11 +76,13 @@ class NavigationMotion internal constructor(
                 } else {
                     spatialSpec
                 }
-            val enterScale = if (pattern == NavigationPattern.Expressive && !isPop) 0.8f else 0.96f
-            val exitScale = if (pattern == NavigationPattern.Expressive && isPop) 0.8f else 0.96f
+            val enterScale = if (pattern == NavigationPattern.Expressive && !isPop) 0.84f else if (isPop) 0.94f else 0.96f
+            val exitScale = if (pattern == NavigationPattern.Expressive && isPop) 0.84f else if (isPop) 0.90f else 0.96f
             val pivot = if (pattern == NavigationPattern.Expressive) origin else TransformOrigin.Center
-            (scaleIn(spatial, initialScale = enterScale, transformOrigin = pivot) + fadeIn(effectsSpec))
-                .togetherWith(scaleOut(spatial, targetScale = exitScale, transformOrigin = pivot) + fadeOut(effectsSpec))
+            val enterSlide = slideInHorizontally { width -> if (isPop) -width / 10 else width / 6 }
+            val exitSlide = slideOutHorizontally { width -> if (isPop) width / 6 else -width / 10 }
+            (enterSlide + scaleIn(spatial, initialScale = enterScale, transformOrigin = pivot) + fadeIn(effectsSpec))
+                .togetherWith(exitSlide + scaleOut(spatial, targetScale = exitScale, transformOrigin = pivot) + fadeOut(effectsSpec))
         } else {
             EnterTransition.None togetherWith ExitTransition.None
         }

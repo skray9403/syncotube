@@ -5,12 +5,9 @@ package com.metrolist.shared.ui.navigation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,14 +44,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.focusOutline
 
-val LocalFloatingNavBar = compositionLocalOf { false }
+val LocalFloatingNavBar = compositionLocalOf { true }
 
-private val FloatingBarHeight = 64.dp
+// Pixel 8a 1st-Party M3 Expressive Floating Pill Dimensions (58.dp tall, 10.dp gap)
+private val FloatingBarHeight = 58.dp
 private val FloatingItemHeight = 48.dp
-private val FloatingBarShadow = 6.dp
-private val NavSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 700f)
+private val FloatingBarShadow = 8.dp
 
 @Composable
 internal fun <T> FloatingNavigation(
@@ -74,12 +71,12 @@ internal fun <T> FloatingNavigation(
         modifier = modifier,
         enter =
             expandVertically(
-                animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                animationSpec = spring(dampingRatio = 0.95f, stiffness = 920f),
                 expandFrom = Alignment.Bottom,
             ),
         exit =
             shrinkVertically(
-                animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                animationSpec = spring(dampingRatio = 0.95f, stiffness = 920f),
                 shrinkTowards = Alignment.Bottom,
             ),
     ) {
@@ -108,25 +105,28 @@ private fun <T> FloatingNavigationBar(
 ) {
     val pillItems = items.filter { it.key != separateKey }
     val separateItem = items.firstOrNull { it.key == separateKey }
+    val pillContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val pillBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
     Row(
         modifier =
             modifier
                 .wrapContentWidth()
                 .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
             modifier = Modifier.wrapContentWidth().height(FloatingBarHeight),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = pillContainerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
+            border = pillBorder,
             shadowElevation = FloatingBarShadow,
         ) {
             Row(
-                modifier = Modifier.wrapContentWidth().padding(horizontal = 8.dp),
+                modifier = Modifier.wrapContentWidth().padding(horizontal = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -144,7 +144,7 @@ private fun <T> FloatingNavigationBar(
         if (separateItem != null) {
             val selected = separateItem.key == selectedKey
             val container by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                if (selected) MaterialTheme.colorScheme.secondaryContainer else pillContainerColor,
                 label = "floatingSearchContainer",
             )
             val content by animateColorAsState(
@@ -157,12 +157,14 @@ private fun <T> FloatingNavigationBar(
                 shape = CircleShape,
                 color = container,
                 contentColor = content,
+                border = pillBorder,
                 shadowElevation = FloatingBarShadow,
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
                         imageVector = if (selected) separateItem.selectedIcon else separateItem.icon,
                         contentDescription = separateItem.label,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -198,25 +200,22 @@ private fun <T> FloatingNavigationItem(
                     role = Role.Tab,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(),
-                ).padding(horizontal = 16.dp),
+                ).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn() + expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 700f)),
-            exit = fadeOut() + shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 700f)),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = item.selectedIcon, contentDescription = null, tint = contentColor)
-                Spacer(Modifier.width(8.dp))
-            }
-        }
+        Icon(
+            imageVector = if (selected) item.selectedIcon else item.icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(7.dp))
         Text(
             text = item.label,
             color = contentColor,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

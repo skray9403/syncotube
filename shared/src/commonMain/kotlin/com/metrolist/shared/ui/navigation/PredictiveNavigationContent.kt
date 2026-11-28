@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -37,38 +38,64 @@ fun <T> PredictiveNavigationContent(
     val transition = rememberTransition(state, label = "nestedNavigation")
     val back = rememberNavigationEventState(NavigationEventInfo.None)
     var completion by remember { mutableStateOf<Pair<T, T>?>(null) }
+    var committedDestination by remember { mutableStateOf<T?>(null) }
     val completing = completion != null
     val gesture = back.transitionState as? NavigationEventTransitionState.InProgress
+
     EventBackHandler(
         state = back,
         isBackEnabled = backEnabled || completing,
-        onBackCompleted = { if (!completing) completion = targetState to previousState },
+        onBackCompleted = {
+            if (!completing) {
+                completion = targetState to previousState
+                committedDestination = previousState
+            }
+        },
     )
+
     val finishBack = completion
     LaunchedEffect(targetState, previousState, gesture, finishBack) {
-        try {
-            when {
-                gesture != null && backEnabled && !completing && motion.enabled -> {
-                    state.seekTo(gesture.latestEvent.progress, previousState)
+        when {
+            finishBack != null && finishBack.first == targetState -> {
+                // Zero-bounce completion straight into previousState — never snap back to targetState!
+                if (motion.enabled) {
+                    state.animateTo(
+                        finishBack.second,
+                        animationSpec = spring(dampingRatio = 1.0f, stiffness = 920f),
+                    )
+                } else {
+                    state.snapTo(finishBack.second)
                 }
-
-                finishBack != null && finishBack.first == targetState -> {
-                    if (motion.enabled) state.animateTo(finishBack.second) else state.snapTo(finishBack.second)
-                    onBack()
-                }
-
-                motion.enabled -> {
-                    state.animateTo(targetState)
-                }
-
-                else -> {
-                    state.snapTo(targetState)
-                }
+                state.snapTo(finishBack.second)
+                onBack()
             }
-        } finally {
-            if (finishBack != null && completion === finishBack) completion = null
+
+            committedDestination != null && targetState == committedDestination -> {
+                // onBack() has settled on previousState — snap cleanly with zero re-animation stutter
+                state.snapTo(targetState)
+                completion = null
+                committedDestination = null
+            }
+
+            committedDestination != null -> {
+                // Waiting 1 frame for onBack() to propagate; hold steady at committed destination
+                state.snapTo(committedDestination!!)
+            }
+
+            gesture != null && backEnabled && motion.enabled -> {
+                state.seekTo(gesture.latestEvent.progress.coerceIn(0f, 1f), previousState)
+            }
+
+            motion.enabled -> {
+                state.animateTo(targetState)
+            }
+
+            else -> {
+                state.snapTo(targetState)
+            }
         }
     }
+
     transition.AnimatedContent(
         modifier = modifier,
         transitionSpec = {

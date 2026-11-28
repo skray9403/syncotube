@@ -52,6 +52,8 @@ internal fun rememberSheetBackProgress(
                 scope.launch {
                     try {
                         onComplete()
+                        // Snap progress to 0f immediately after collapse finishes so there is zero post-collapse bounce
+                        progress.snapTo(0f)
                     } finally {
                         completing = false
                     }
@@ -64,8 +66,8 @@ internal fun rememberSheetBackProgress(
     LaunchedEffect(gesture, completing) {
         if (!completing) {
             if (gesture != null) {
-                progress.snapTo(SheetBackEasing.transform(gesture.latestEvent.progress))
-            } else {
+                progress.snapTo(SheetBackEasing.transform(gesture.latestEvent.progress.coerceIn(0f, 1f)))
+            } else if (progress.value > 0f) {
                 progress.animateTo(0f, returnSpec)
             }
         }

@@ -1,16 +1,17 @@
 name: Build Android
 
 on:
+  push:
+    branches: [main, master]
   workflow_dispatch:
     inputs:
       variant:
         description: APK variant to build and upload as an artifact
         type: choice
-        options: [release, debug]
-        default: release
+        options: [debug, release]
+        default: debug
 
 concurrency:
-  # Dispatched APK builds get their own group so pushes to main cannot cancel them.
   group: android-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -22,7 +23,7 @@ jobs:
       contents: read
     with:
       variant: ${{ inputs.variant || 'debug' }}
-      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}
+      upload-artifact: true
       require-signing: ${{ inputs.variant == 'release' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
