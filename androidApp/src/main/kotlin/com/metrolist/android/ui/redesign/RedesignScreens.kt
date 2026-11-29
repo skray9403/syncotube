@@ -79,7 +79,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.LibraryViewModel
-import com.metrolist.shared.viewmodels.SearchUiState
+import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private fun formatMs(ms: Long): String {
