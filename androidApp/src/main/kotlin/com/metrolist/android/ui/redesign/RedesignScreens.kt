@@ -656,7 +656,7 @@ fun RedesignHomeScreen(
                             val sub = when (item) {
                                 is SongItem -> item.artists.joinToString(", ") { it.name }
                                 is AlbumItem -> item.artists.joinToString(", ") { it.name }
-                                is PlaylistItem -> item.author?.name ?: "Playlist"
+                                is PlaylistItem -> item.author ?: "Playlist"
                                 is ArtistItem -> "Artist"
                                 else -> ""
                             }

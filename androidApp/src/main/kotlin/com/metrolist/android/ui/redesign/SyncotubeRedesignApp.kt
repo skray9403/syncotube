@@ -284,7 +284,7 @@ fun SyncotubeRedesignApp() {
                         onOpenItem = { item ->
                             when (item) {
                                 is AlbumItem -> push(RedesignRoute.Album(item.id, item.title, item.artists.joinToString(", ") { it.name }, item.thumbnail))
-                                is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.author?.name.orEmpty(), item.thumbnail))
+                                is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.author.orEmpty(), item.thumbnail))
                                 is ArtistItem -> push(RedesignRoute.Artist(item.id, item.title, item.thumbnail))
                                 is SongItem -> playbackController.play(item, listOf(item))
                                 else -> Unit
@@ -386,7 +386,7 @@ fun SyncotubeRedesignApp() {
                     )
                     RedesignRoute.Lyrics -> RedesignLyricsScreen(
                         playbackState = playbackState,
-                        lyricsText = playerUiState.lyrics,
+                        lyricsText = playerUiState.rawLyrics,
                         ambientColor = playerAmbient,
                         onBack = ::pop,
                     )
