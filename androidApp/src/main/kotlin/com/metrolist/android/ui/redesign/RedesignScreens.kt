@@ -887,9 +887,9 @@ fun RedesignSearchScreen(
     onOpenItem: (YTItem) -> Unit,
     onSongMenu: (SongItem, Rect) -> Unit,
 ) {
-    val resultSongs = remember(searchState.summarySections, searchState.filteredResults) {
-        (searchState.filteredResults.filterIsInstance<SongItem>() +
-            searchState.summarySections.flatMap { it.items.filterIsInstance<SongItem>() })
+    val resultSongs = remember(searchState.searchSummary?.summaries.orEmpty(), searchState.filteredResults) {
+        (searchState.filteredResults?.items.orEmpty().filterIsInstance<SongItem>() +
+            searchState.searchSummary?.summaries.orEmpty().flatMap { it.items.filterIsInstance<SongItem>() })
             .distinctBy { it.id }
     }
 
@@ -951,7 +951,7 @@ fun RedesignSearchScreen(
                     }
                 }
             }
-        } else if (searchState.isLoading && resultSongs.isEmpty()) {
+        } else if (searchState.isSearching && resultSongs.isEmpty()) {
             item { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
         } else if (resultSongs.isEmpty()) {
             item {
