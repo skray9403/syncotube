@@ -112,8 +112,8 @@ fun FloatingMiniPlayer(
 ) {
     val song = playbackState.currentSong ?: return
     val chrome = LocalSyncotubeChrome.current
-    val progress = if (playbackState.duration > 0L) {
-        (playbackState.position.toFloat() / playbackState.duration.toFloat()).coerceIn(0f, 1f)
+    val progress = if (playbackState.durationMs > 0L) {
+        (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
     val playRadius by animateDpAsState(
         targetValue = if (playbackState.isPlaying) 12.dp else 21.dp,
@@ -993,8 +993,8 @@ fun RedesignPlayerScreen(
 
     var draggingSeek by remember { mutableStateOf(false) }
     var dragPos by remember { mutableFloatStateOf(0f) }
-    val durationMs = playbackState.duration.coerceAtLeast(1L)
-    val currentPos = if (draggingSeek) dragPos.toLong() else playbackState.position.coerceIn(0L, durationMs)
+    val durationMs = playbackState.durationMs.coerceAtLeast(1L)
+    val currentPos = if (draggingSeek) dragPos.toLong() else playbackState.positionMs.coerceIn(0L, durationMs)
     val sliderVal = (currentPos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     var moreBounds by remember { mutableStateOf(Rect.Zero) }
 
