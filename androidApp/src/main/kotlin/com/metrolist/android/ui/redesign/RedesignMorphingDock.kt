@@ -1,7 +1,13 @@
 package com.metrolist.android.ui.redesign
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -11,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -112,11 +120,14 @@ fun RedesignMorphingDock(
     onSkipPrev: () -> Unit,
     onSkipNext: () -> Unit,
     onSubOverflow: (Rect) -> Unit,
+    showMiniPlayer: Boolean = false,
+    miniPlayer: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val curSpec = remember(currentRoute) { redesignDockSpecFor(currentRoute) }
     val prevSpec = remember(previousRoute) { previousRoute?.let(::redesignDockSpecFor) }
     val p = morphProgress.coerceIn(0f, 1f)
+    val reduceMotion = rememberReduceMotion()
 
     val targetLeftW = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.leftW, prevSpec.leftW, p) else curSpec.leftW
     val targetLeftG = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.leftGap, prevSpec.leftGap, p) else curSpec.leftGap
@@ -130,20 +141,20 @@ fun RedesignMorphingDock(
     val rightGAnim = remember { Animatable(targetRightG, Dp.VectorConverter) }
     val rightWAnim = remember { Animatable(targetRightW, Dp.VectorConverter) }
 
-    LaunchedEffect(targetLeftW, isLiveDragging) {
-        if (isLiveDragging) leftWAnim.snapTo(targetLeftW) else leftWAnim.animateTo(targetLeftW, RedesignMotion.dockDpSpring())
+    LaunchedEffect(targetLeftW, isLiveDragging, reduceMotion) {
+        if (isLiveDragging || reduceMotion) leftWAnim.snapTo(targetLeftW) else leftWAnim.animateTo(targetLeftW, RedesignMotion.dockDpSpring())
     }
-    LaunchedEffect(targetLeftG, isLiveDragging) {
-        if (isLiveDragging) leftGAnim.snapTo(targetLeftG) else leftGAnim.animateTo(targetLeftG, RedesignMotion.dockDpSpring())
+    LaunchedEffect(targetLeftG, isLiveDragging, reduceMotion) {
+        if (isLiveDragging || reduceMotion) leftGAnim.snapTo(targetLeftG) else leftGAnim.animateTo(targetLeftG, RedesignMotion.dockDpSpring())
     }
-    LaunchedEffect(targetCenterW, isLiveDragging) {
-        if (isLiveDragging) centerWAnim.snapTo(targetCenterW) else centerWAnim.animateTo(targetCenterW, RedesignMotion.dockDpSpring())
+    LaunchedEffect(targetCenterW, isLiveDragging, reduceMotion) {
+        if (isLiveDragging || reduceMotion) centerWAnim.snapTo(targetCenterW) else centerWAnim.animateTo(targetCenterW, RedesignMotion.dockDpSpring())
     }
-    LaunchedEffect(targetRightG, isLiveDragging) {
-        if (isLiveDragging) rightGAnim.snapTo(targetRightG) else rightGAnim.animateTo(targetRightG, RedesignMotion.dockDpSpring())
+    LaunchedEffect(targetRightG, isLiveDragging, reduceMotion) {
+        if (isLiveDragging || reduceMotion) rightGAnim.snapTo(targetRightG) else rightGAnim.animateTo(targetRightG, RedesignMotion.dockDpSpring())
     }
-    LaunchedEffect(targetRightW, isLiveDragging) {
-        if (isLiveDragging) rightWAnim.snapTo(targetRightW) else rightWAnim.animateTo(targetRightW, RedesignMotion.dockDpSpring())
+    LaunchedEffect(targetRightW, isLiveDragging, reduceMotion) {
+        if (isLiveDragging || reduceMotion) rightWAnim.snapTo(targetRightW) else rightWAnim.animateTo(targetRightW, RedesignMotion.dockDpSpring())
     }
 
     val activeMode = if (prevSpec != null && p >= 0.5f) prevSpec.mode else curSpec.mode
@@ -152,19 +163,19 @@ fun RedesignMorphingDock(
     val curPlayerW = if (curSpec.mode == RedesignDockMode.Player) 1f else 0f
     val prevPlayerW = if (prevSpec?.mode == RedesignDockMode.Player) 1f else 0f
     val rawPlayerMix = (curPlayerW + (prevPlayerW - curPlayerW) * p).coerceIn(0f, 1f)
-    val playerMixAnim by animateFloatAsState(rawPlayerMix, RedesignMotion.spatialSpring(), label = "playerMix")
+    val playerMixAnim by animateFloatAsState(rawPlayerMix, if (reduceMotion) tween(1) else RedesignMotion.spatialSpring(), label = "playerMix")
     val effectivePlayerMix = if (isLiveDragging) rawPlayerMix else playerMixAnim
 
     val hidden = activeMode == RedesignDockMode.Hidden
-    val dockAlpha by animateFloatAsState(if (hidden) 0f else 1f, RedesignMotion.microSpring(), label = "dockAlpha")
+    val dockAlpha by animateFloatAsState(if (hidden) 0f else 1f, if (reduceMotion) tween(1) else RedesignMotion.microSpring(), label = "dockAlpha")
     val safariScale by animateFloatAsState(
         targetValue = if (activeMode == RedesignDockMode.Root && scrolledDown && !isLiveDragging) 0.84f else 1f,
-        animationSpec = RedesignMotion.spatialSpring(),
+        animationSpec = if (reduceMotion) tween(1) else RedesignMotion.spatialSpring(),
         label = "safariScale",
     )
     val safariOffsetY by animateFloatAsState(
         targetValue = if (activeMode == RedesignDockMode.Root && scrolledDown && !isLiveDragging) 4f else 0f,
-        animationSpec = RedesignMotion.spatialSpring(),
+        animationSpec = if (reduceMotion) tween(1) else RedesignMotion.spatialSpring(),
         label = "safariOffsetY",
     )
 
@@ -181,10 +192,28 @@ fun RedesignMorphingDock(
 
     var rightBounds by remember { mutableStateOf(Rect.Zero) }
 
-    BoxWithConstraints(
+    Column(
         modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        AnimatedVisibility(
+            visible = showMiniPlayer && miniPlayer != null,
+            enter = fadeIn(tween(if (reduceMotion) 1 else 160)) +
+                expandVertically(tween(if (reduceMotion) 1 else 180), expandFrom = Alignment.Bottom),
+            exit = fadeOut(tween(if (reduceMotion) 1 else 120)) +
+                shrinkVertically(tween(if (reduceMotion) 1 else 160), shrinkTowards = Alignment.Bottom),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 364.dp).padding(bottom = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                miniPlayer?.invoke()
+            }
+        }
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
         val fitScale = ((maxWidth - 20.dp) / 364.dp).coerceAtMost(1f)
         val totalScale = fitScale * safariScale
 
@@ -265,7 +294,7 @@ fun RedesignMorphingDock(
                             )
                         }
                         RedesignDockMode.Player -> {
-                            val playCorner by animateDpAsState(if (isPlaying) 18.dp else 26.dp, RedesignMotion.microSpring(), label = "playCorner")
+                            val playCorner by animateDpAsState(if (isPlaying) 18.dp else 26.dp, if (reduceMotion) tween(1) else RedesignMotion.microSpring(), label = "playCorner")
                             Row(
                                 modifier = Modifier.fillMaxSize().padding(5.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -346,6 +375,7 @@ fun RedesignMorphingDock(
                     }
                 }
             }
+        }
         }
     }
 }

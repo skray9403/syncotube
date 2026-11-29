@@ -1,6 +1,14 @@
 package com.metrolist.android.ui.redesign
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings as AndroidSettings
+import android.view.Window
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -21,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +42,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +63,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.core.view.WindowCompat
 
 object RedesignMotion {
     fun <T> microSpring(): SpringSpec<T> = spring(dampingRatio = 0.82f, stiffness = 900f)
@@ -137,13 +150,50 @@ private val DarkRedesignScheme = darkColorScheme(
     outlineVariant = Color(0x18FFFFFF),
 )
 
+private fun Context.findActivityWindow(): Window? =
+    when (this) {
+        is Activity -> window
+        is ContextWrapper -> if (baseContext === this) null else baseContext.findActivityWindow()
+        else -> null
+    }
+
+@Composable
+fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    fun readScaleDisabled(): Boolean =
+        runCatching {
+            AndroidSettings.Global.getFloat(
+                context.contentResolver,
+                AndroidSettings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+
+    val reduced = remember(context) { mutableStateOf(readScaleDisabled()) }
+    DisposableEffect(context) {
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    reduced.value = readScaleDisabled()
+                }
+            }
+        val uri = AndroidSettings.Global.getUriFor(AndroidSettings.Global.ANIMATOR_DURATION_SCALE)
+        context.contentResolver.registerContentObserver(uri, false, observer)
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    return reduced.value
+}
+
 @Composable
 fun RedesignTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    useLightSystemBarIcons: Boolean = darkTheme,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val window = remember(context) { context.findActivityWindow() }
     val scheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val base = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -165,6 +215,15 @@ fun RedesignTheme(
         darkTheme -> DarkRedesignScheme
         else -> LightRedesignScheme
     }
+
+    SideEffect {
+        window?.let {
+            val controller = WindowCompat.getInsetsController(it, view)
+            controller.isAppearanceLightStatusBars = !useLightSystemBarIcons
+            controller.isAppearanceLightNavigationBars = !useLightSystemBarIcons
+        }
+    }
+
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
@@ -227,8 +286,8 @@ fun FloatingTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            CompactCircleIcon(MetrolistIcons.Filled.Refresh, "Refresh", onRefresh)
-            CompactCircleIcon(MetrolistIcons.Filled.Settings, "Settings", onSettings)
+            CompactCircleIcon(MetrolistIcons.Filled.Refresh, "Refresh", onRefresh, expandTouchTarget = false)
+            CompactCircleIcon(MetrolistIcons.Filled.Settings, "Settings", onSettings, expandTouchTarget = false)
             Box(
                 modifier = Modifier.padding(start = 2.dp).size(32.dp).clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary).clickable(onClick = onAccount),
@@ -249,9 +308,15 @@ fun CompactCircleIcon(
     background: Color = Color.Transparent,
     sizeDp: Int = 36,
     modifier: Modifier = Modifier,
+    expandTouchTarget: Boolean = true,
 ) {
     Box(
-        modifier = modifier.size(sizeDp.dp).clip(CircleShape).background(background).clickable(onClick = onClick),
+        modifier = modifier
+            .then(if (expandTouchTarget) Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))

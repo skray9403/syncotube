@@ -1,5 +1,7 @@
 package com.metrolist.android.ui.redesign
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -604,9 +607,18 @@ fun RedesignArtistScreen(
     }
 }
 
+private fun playerBaseFrom(dominant: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(dominant.toArgb(), hsv)
+    hsv[1] = (hsv[1] * 0.72f).coerceIn(0.12f, 0.68f)
+    hsv[2] = hsv[2].coerceIn(0.14f, 0.26f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
 @Composable
 fun RedesignPlayerScreen(
     playbackState: PlaybackUiState,
+    dominantColor: Color = Color(0xFF1F1B24),
     onCollapseClick: () -> Unit,
     onDragProgress: (Float) -> Unit,
     onDragEnd: (Boolean) -> Unit,
@@ -621,7 +633,11 @@ fun RedesignPlayerScreen(
     val liked = SongLikeState.isLiked(song.id)
     val duration = playbackState.durationMs.coerceAtLeast(1L)
     val progress = (playbackState.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-    val baseColor = Color(0xFF1F1B24)
+    val baseColor by animateColorAsState(
+        targetValue = playerBaseFrom(dominantColor),
+        animationSpec = tween(450),
+        label = "playerBase",
+    )
     var menuRect by remember { mutableStateOf(Rect.Zero) }
     var dragAccum by remember { mutableFloatStateOf(0f) }
 

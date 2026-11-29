@@ -225,7 +225,12 @@ fun SyncotubeRedesignApp(
     }
 
     val darkTheme = darkOverride ?: isSystemInDarkTheme()
-    RedesignTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
+    val darkBackdrop = darkTheme || currentRoute == RedesignRoute.Player || currentRoute == RedesignRoute.Lyrics
+    RedesignTheme(
+        darkTheme = darkTheme,
+        dynamicColor = dynamicColor,
+        useLightSystemBarIcons = darkBackdrop,
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
@@ -299,6 +304,7 @@ fun SyncotubeRedesignApp(
                         )
                         RedesignRoute.Player -> RedesignPlayerScreen(
                             playbackState = playbackState,
+                            dominantColor = playerUiState.dominantColor,
                             onCollapseClick = { collapsePlayerToMini(0f) },
                             onDragProgress = { p -> isLiveDragging = p > 0.002f; backProgress = p },
                             onDragEnd = { shouldCommit ->
@@ -410,20 +416,27 @@ fun SyncotubeRedesignApp(
                 }
 
                 val activeSong = playbackState.currentSong
-                val showMini = activeSong != null && showChrome && !activeDrag &&
-                    currentRoute != RedesignRoute.Search && currentRoute != RedesignRoute.Settings && currentRoute !is RedesignRoute.SettingsSub
-                if (showMini && activeSong != null) {
-                    val dur = playbackState.durationMs.coerceAtLeast(1L)
-                    FloatingMiniPlayer(
-                        song = activeSong,
-                        isPlaying = playbackState.isPlaying,
-                        progress = (playbackState.positionMs.toFloat() / dur).coerceIn(0f, 1f),
-                        onExpand = ::expandPlayerFromMini,
-                        onTogglePlay = playbackController::togglePlayPause,
-                        onNext = playbackController::skipToNext,
-                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp).zIndex(15f),
-                    )
-                }
+                val showMiniPlayer =
+                    activeSong != null &&
+                        currentRoute != RedesignRoute.Search &&
+                        currentRoute != RedesignRoute.Settings &&
+                        currentRoute !is RedesignRoute.SettingsSub &&
+                        currentRoute != RedesignRoute.Lyrics &&
+                        (currentRoute != RedesignRoute.Player || (activeDrag && backProgress >= 0.5f))
+                val miniPlayerContent: (@Composable () -> Unit)? =
+                    activeSong?.let { song ->
+                        @Composable {
+                            val duration = playbackState.durationMs.coerceAtLeast(1L)
+                            FloatingMiniPlayer(
+                                song = song,
+                                isPlaying = playbackState.isPlaying,
+                                progress = (playbackState.positionMs.toFloat() / duration).coerceIn(0f, 1f),
+                                onExpand = ::expandPlayerFromMini,
+                                onTogglePlay = playbackController::togglePlayPause,
+                                onNext = playbackController::skipToNext,
+                            )
+                        }
+                    }
 
                 // Layer 3 (TOP): Constant Zero-Sum 3-Capsule Morphing Bottom Dock
                 RedesignMorphingDock(
@@ -443,6 +456,8 @@ fun SyncotubeRedesignApp(
                     onTogglePlay = playbackController::togglePlayPause,
                     onSkipPrev = playbackController::skipToPrevious,
                     onSkipNext = playbackController::skipToNext,
+                    showMiniPlayer = showMiniPlayer && miniPlayerContent != null,
+                    miniPlayer = miniPlayerContent,
                     onSubOverflow = { rect ->
                         contextMenu = RedesignContextMenuRequest(
                             title = "Options",

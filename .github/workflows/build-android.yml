@@ -2,7 +2,7 @@ name: Build Android
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, fix/recover-redesign-and-debug-apk]
   workflow_dispatch:
     inputs:
       variant:
