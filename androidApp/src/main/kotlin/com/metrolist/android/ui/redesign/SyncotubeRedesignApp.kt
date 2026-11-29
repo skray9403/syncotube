@@ -287,6 +287,7 @@ fun SyncotubeRedesignApp() {
                                 is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.author?.name.orEmpty(), item.thumbnail))
                                 is ArtistItem -> push(RedesignRoute.Artist(item.id, item.title, item.thumbnail))
                                 is SongItem -> playbackController.play(item, listOf(item))
+                                else -> Unit
                             }
                         },
                         onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },

@@ -658,6 +658,7 @@ fun RedesignHomeScreen(
                                 is AlbumItem -> item.artists.joinToString(", ") { it.name }
                                 is PlaylistItem -> item.author?.name ?: "Playlist"
                                 is ArtistItem -> "Artist"
+                                else -> ""
                             }
                             if (sub.isNotBlank()) {
                                 Text(
