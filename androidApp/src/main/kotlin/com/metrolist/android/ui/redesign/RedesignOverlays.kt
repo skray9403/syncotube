@@ -1,9 +1,13 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.metrolist.android.ui.redesign
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,163 +33,145 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.playback.PlaybackUiState
 import kotlin.math.roundToInt
 
+data class RedesignMenuAction(
+    val label: String,
+    val icon: ImageVector,
+    val dividerBefore: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+data class RedesignContextMenuRequest(
+    val title: String,
+    val anchor: Rect,
+    val forceDarkSurface: Boolean = false,
+    val actions: List<RedesignMenuAction>,
+)
+
+enum class RedesignSheet { None, Queue, Account }
+
+/**
+ * Theme-matched, zero-border grouped context menu with 48.dp touch targets.
+ * Uses dark tonal surface (#1F2228) over the dark Player/Lyrics and theme surface elsewhere.
+ */
 @Composable
 fun RedesignContextMenuOverlay(
     request: RedesignContextMenuRequest?,
     onDismiss: () -> Unit,
 ) {
-    if (request == null) return
-
-    var openSubIndex by remember(request) { mutableStateOf<Int?>(null) }
     val density = LocalDensity.current
-    val parentScale by animateFloatAsState(if (openSubIndex != null) 0.96f else 1f, RedesignMotion.microSpring(), label = "parentScale")
-    val parentAlpha by animateFloatAsState(if (openSubIndex != null) 0.58f else 1f, RedesignMotion.microSpring(), label = "parentAlpha")
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.14f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
+    AnimatedVisibility(
+        visible = request != null,
+        enter = fadeIn(RedesignMotion.effectsTween(120)),
+        exit = fadeOut(RedesignMotion.effectsTween(110)),
     ) {
-        val screenW = with(density) { maxWidth.toPx() }
-        val screenH = with(density) { maxHeight.toPx() }
-        val menuW = with(density) { 232.dp.toPx() }
-        val estH = with(density) { (44 + request.entries.size * 44).dp.toPx() }
-        val pad = with(density) { 12.dp.toPx() }
-        val topSafe = with(density) { 52.dp.toPx() }
-        val botSafe = with(density) { 28.dp.toPx() }
+        val req = request ?: return@AnimatedVisibility
+        val bgColor = if (req.forceDarkSurface) Color(0xFF1F2228) else MaterialTheme.colorScheme.surfaceContainerLowest
+        val fgColor = if (req.forceDarkSurface) Color(0xFFF3F4F8) else MaterialTheme.colorScheme.onSurface
+        val subColor = if (req.forceDarkSurface) Color(0xFFA1A7B5) else MaterialTheme.colorScheme.onSurfaceVariant
+        val divColor = if (req.forceDarkSurface) Color.White.copy(alpha = 0.09f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
-        val (xPx, yPx) = remember(request, screenW, screenH) {
-            when {
-                request.tapPosition != null -> {
-                    val tx = request.tapPosition.x
-                    val ty = request.tapPosition.y
-                    val lx = (tx - menuW * 0.5f).coerceIn(pad, (screenW - menuW - pad).coerceAtLeast(pad))
-                    val flipUp = ty + estH + pad > screenH - botSafe
-                    val ly = if (flipUp) (ty - estH - 8f).coerceAtLeast(topSafe) else (ty + 8f).coerceAtLeast(topSafe)
-                    lx to ly
-                }
-                request.anchorRect != null -> {
-                    val r = request.anchorRect
-                    val alignRight = r.right > screenW * 0.5f
-                    val lx = if (alignRight) {
-                        (r.right - menuW).coerceIn(pad, (screenW - menuW - pad).coerceAtLeast(pad))
-                    } else {
-                        r.left.coerceIn(pad, (screenW - menuW - pad).coerceAtLeast(pad))
-                    }
-                    val flipUp = r.bottom + estH + 8f > screenH - botSafe
-                    val ly = if (flipUp) (r.top - estH - 8f).coerceAtLeast(topSafe) else (r.bottom + 8f).coerceAtLeast(topSafe)
-                    lx to ly
-                }
-                else -> (screenW - menuW - pad) to topSafe
-            }
-        }
-
-        val cardBg = MaterialTheme.colorScheme.surfaceContainerLowest
-        val border = MaterialTheme.colorScheme.outlineVariant
-
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
-                .offset { IntOffset(xPx.roundToInt(), yPx.roundToInt()) }
-                .width(232.dp)
-                .graphicsLayer { scaleX = parentScale; scaleY = parentScale; alpha = parentAlpha }
-                .shadow(18.dp, RoundedCornerShape(22.dp), clip = false)
-                .clip(RoundedCornerShape(22.dp))
-                .background(cardBg)
-                .border(BorderStroke(1.dp, border), RoundedCornerShape(22.dp))
-                .padding(vertical = 6.dp),
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.20f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
         ) {
-            Text(
-                text = request.title,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            request.entries.forEachIndexed { idx, entry ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (entry.subItems.isNotEmpty()) openSubIndex = idx
-                            else { onDismiss(); entry.onClick() }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = entry.label,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (entry.danger) Color(0xFFD93025) else MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (entry.subItems.isNotEmpty()) {
-                        Icon(MetrolistIcons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
+            val menuW = 232.dp
+            val menuWPx = with(density) { menuW.toPx() }
+            val maxWPx = with(density) { maxWidth.toPx() }
+            val maxHPx = with(density) { maxHeight.toPx() }
+            val estHPx = with(density) { (44 + req.actions.size * 48).dp.toPx() }
+
+            val xPx = (req.anchor.right - menuWPx).coerceIn(with(density) { 14.dp.toPx() }, maxWPx - menuWPx - with(density) { 14.dp.toPx() })
+            val openAbove = req.anchor.bottom + estHPx > maxHPx - with(density) { 96.dp.toPx() }
+            val yPx = if (openAbove) {
+                (req.anchor.top - estHPx - with(density) { 8.dp.toPx() }).coerceAtLeast(with(density) { 56.dp.toPx() })
+            } else {
+                (req.anchor.bottom + with(density) { 6.dp.toPx() }).coerceAtMost(maxHPx - estHPx - with(density) { 20.dp.toPx() })
             }
-        }
 
-        val subIdx = openSubIndex
-        if (subIdx != null) {
-            val parentEntry = request.entries[subIdx]
-            val subY = (yPx + with(density) { (36 + subIdx * 42).dp.toPx() }).coerceAtMost(screenH - with(density) { 210.dp.toPx() })
-            val subX = (xPx - with(density) { 14.dp.toPx() }).coerceIn(pad, (screenW - menuW - pad).coerceAtLeast(pad))
-
-            Column(
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = bgColor,
+                shadowElevation = 16.dp,
                 modifier = Modifier
-                    .offset { IntOffset(subX.roundToInt(), subY.roundToInt()) }
-                    .width(232.dp)
-                    .shadow(24.dp, RoundedCornerShape(22.dp), clip = false)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(cardBg)
-                    .border(BorderStroke(1.dp, border), RoundedCornerShape(22.dp))
-                    .padding(vertical = 6.dp),
+                    .offset { IntOffset(xPx.roundToInt(), yPx.roundToInt()) }
+                    .width(menuW)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { openSubIndex = null }.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(parentEntry.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Icon(MetrolistIcons.Rounded.KeyboardArrowDown, contentDescription = "Close submenu", modifier = Modifier.size(18.dp))
-                }
-                HorizontalDivider(color = border)
-                parentEntry.subItems.forEach { (label, action) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onDismiss(); action() }.padding(horizontal = 16.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Column(Modifier.padding(6.dp)) {
+                    Text(
+                        text = req.title,
+                        color = subColor,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                    req.actions.forEach { act ->
+                        if (act.dividerBefore) {
+                            HorizontalDivider(
+                                color = divColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .elasticPress(0.97f)
+                                .clickable {
+                                    onDismiss()
+                                    act.onClick()
+                                }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(act.icon, contentDescription = null, tint = fgColor, modifier = Modifier.size(19.dp))
+                            Text(
+                                text = act.label,
+                                color = fgColor,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -192,114 +179,263 @@ fun RedesignContextMenuOverlay(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RedesignModalSheets(
-    sheet: RedesignSheet,
-    playbackState: PlaybackUiState,
+fun RedesignQueueSheet(
+    queue: List<SongItem>,
+    currentSongId: String?,
+    onPlaySong: (SongItem) -> Unit,
     onDismiss: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onSwitchToClassicUi: () -> Unit,
-    onPlayQueueIndex: (Int) -> Unit,
-    onToast: (String) -> Unit,
 ) {
-    if (sheet == RedesignSheet.None) return
-
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.background,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
         ) {
-            when (sheet) {
-                RedesignSheet.Account -> {
-                    val rows = listOf(
-                        Triple("Settings", "Theme, audio quality, lyrics & privacy") { onDismiss(); onOpenSettings() },
-                        Triple("Classic Metrolist UI", "Switch to full legacy screens (Login, Backup, MetroEQ)") { onDismiss(); onSwitchToClassicUi() },
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Up next", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${queue.size} tracks", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(10.dp))
+            if (queue.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        "Queue is empty. Play any song to build your queue.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(18.dp),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clip(segmentedCardShape(0, rows.size + 1))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                            Icon(MetrolistIcons.Filled.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-                        }
-                        Column {
-                            Text("Syncotube Account", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Connected to YouTube Music backend", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    rows.forEachIndexed { idx, (title, sub, action) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clip(segmentedCardShape(idx + 1, rows.size + 1))
-                                .background(MaterialTheme.colorScheme.surfaceContainerLowest).clickable(onClick = action)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(title, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(MetrolistIcons.Filled.ChevronRight, contentDescription = null)
-                        }
-                    }
                 }
-                RedesignSheet.Cast -> {
-                    Text("Play media on", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text("Cast & Audio Output", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
-                    val devices = playbackState.castDevices
-                    if (devices.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(18.dp),
-                        ) {
-                            Text("Playing on this device. No external Cast devices discovered on LAN.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else {
-                        devices.forEachIndexed { idx, dev ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clip(segmentedCardShape(idx, devices.size))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                                    .clickable { onDismiss(); onToast("Cast: ${dev.name}") }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(dev.name, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-                                Icon(MetrolistIcons.Filled.Cast, contentDescription = null)
-                            }
-                        }
-                    }
-                }
-                RedesignSheet.Queue -> {
-                    Text("Up next (${playbackState.queue.size})", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(4.dp))
-                    Spacer(Modifier.height(6.dp))
-                    if (playbackState.queue.isEmpty()) {
-                        Text("Queue is empty — tap any song to play.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
-                    } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(380.dp)) {
-                            itemsIndexed(playbackState.queue) { idx, song ->
-                                SegmentedSongRow(
-                                    song = song,
-                                    index = idx,
-                                    count = playbackState.queue.size,
-                                    isCurrent = idx == playbackState.currentQueueIndex,
-                                    onPlay = { onPlayQueueIndex(idx); onDismiss() },
-                                    onMenuFromButton = {},
-                                    onMenuFromLongPress = {},
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                        itemsIndexed(queue.take(40), key = { idx, s -> "${s.id}_$idx" }) { idx, song ->
+                            val active = song.id == currentSongId
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = LocalSyncotubeChrome.current.divider,
+                                    modifier = Modifier.padding(start = 72.dp, end = 16.dp),
                                 )
                             }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                    .elasticPress(0.98f)
+                                    .clickable {
+                                        onPlaySong(song)
+                                        onDismiss()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                AsyncImage(
+                                    model = song.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(song.title, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown artist" },
+                                        fontSize = 12.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                RedesignSheet.None -> Unit
             }
         }
+    }
+}
+
+@Composable
+fun RedesignAccountSheet(
+    accountName: String,
+    accountEmail: String,
+    accountThumbnail: String?,
+    downloadedCount: Int,
+    onOpenLogin: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val signedIn = accountName.isNotBlank()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                "Account",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+
+            // Account identity card
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .elasticPress(0.98f)
+                    .clickable {
+                        onDismiss()
+                        onOpenLogin()
+                    },
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (!accountThumbnail.isNullOrBlank()) {
+                        AsyncImage(
+                            model = accountThumbnail,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(44.dp).clip(CircleShape),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = accountName.firstOrNull()?.uppercase() ?: "S",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 17.sp,
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = accountName.ifBlank { "Sign in to YouTube Music" },
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (signedIn) {
+                                accountEmail.ifBlank { "YouTube Music account · Synced" }
+                            } else {
+                                "Sync playlists, likes & listening history"
+                            },
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(MetrolistIcons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Single cohesive grouped destinations list (zero white-on-white card nesting!)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    AccountSheetRow(
+                        icon = MetrolistIcons.Filled.History,
+                        title = "Listening history",
+                        subtitle = "Recently played tracks & sessions",
+                        onClick = { onDismiss(); onOpenHistory() },
+                    )
+                    HorizontalDivider(color = LocalSyncotubeChrome.current.divider, modifier = Modifier.padding(start = 64.dp, end = 16.dp))
+                    AccountSheetRow(
+                        icon = MetrolistIcons.Filled.Download,
+                        title = "Offline downloads",
+                        subtitle = if (downloadedCount > 0) "$downloadedCount songs ready offline" else "Manage offline tracks",
+                        onClick = { onDismiss(); onOpenDownloads() },
+                    )
+                    HorizontalDivider(color = LocalSyncotubeChrome.current.divider, modifier = Modifier.padding(start = 64.dp, end = 16.dp))
+                    AccountSheetRow(
+                        icon = MetrolistIcons.Filled.Settings,
+                        title = "Manage settings",
+                        subtitle = "Audio, appearance, downloads & privacy",
+                        onClick = { onDismiss(); onOpenSettings() },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountSheetRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .elasticPress(0.98f)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(19.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(MetrolistIcons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

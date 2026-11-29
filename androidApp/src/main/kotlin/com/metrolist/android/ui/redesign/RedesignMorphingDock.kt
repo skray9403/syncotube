@@ -4,13 +4,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,31 +33,31 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import kotlin.math.abs
 
 enum class RedesignDockMode { Root, Search, Player, Sub, Hidden }
 
@@ -66,32 +67,87 @@ data class RedesignDockSpec(
     val centerW: Dp,
     val rightGap: Dp,
     val rightW: Dp,
+    val height: Dp,
     val mode: RedesignDockMode,
     val title: String = "",
+    val showMini: Boolean = true,
 )
 
-fun redesignDockSpecFor(route: RedesignRoute): RedesignDockSpec = when (route) {
+/**
+ * Compact, sleek 52.dp default dock rail (324.dp zero-sum).
+ * On scroll down on Home/Library, it contracts gracefully in width and height (to 46.dp height, 284.dp total)
+ * while preserving exact positions and full Home/Library labels + Search circle.
+ */
+fun redesignDockSpecFor(route: RedesignRoute, scrolledDown: Boolean = false): RedesignDockSpec = when (route) {
     RedesignRoute.Home, RedesignRoute.Library ->
-        RedesignDockSpec(0.dp, 0.dp, 296.dp, 10.dp, 58.dp, RedesignDockMode.Root)
+        if (scrolledDown) {
+            RedesignDockSpec(0.dp, 0.dp, 232.dp, 8.dp, 46.dp, 46.dp, RedesignDockMode.Root, showMini = true)
+        } else {
+            RedesignDockSpec(0.dp, 0.dp, 263.dp, 9.dp, 52.dp, 52.dp, RedesignDockMode.Root, showMini = true)
+        }
     RedesignRoute.Search ->
-        RedesignDockSpec(58.dp, 8.dp, 232.dp, 8.dp, 58.dp, RedesignDockMode.Search)
+        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Search, showMini = true)
     RedesignRoute.Player ->
-        RedesignDockSpec(0.dp, 0.dp, 364.dp, 0.dp, 0.dp, RedesignDockMode.Player)
-    RedesignRoute.Lyrics ->
-        RedesignDockSpec(0.dp, 0.dp, 364.dp, 0.dp, 0.dp, RedesignDockMode.Hidden)
+        RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 54.dp, RedesignDockMode.Player, showMini = false)
+    RedesignRoute.Lyrics, RedesignRoute.Login ->
+        RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Hidden, showMini = false)
+    RedesignRoute.History ->
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "History", showMini = true)
+    RedesignRoute.Downloads ->
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "Downloads", showMini = true)
     is RedesignRoute.Album ->
-        RedesignDockSpec(58.dp, 8.dp, 232.dp, 8.dp, 58.dp, RedesignDockMode.Sub, route.title)
+        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = true)
     is RedesignRoute.Playlist ->
-        RedesignDockSpec(58.dp, 8.dp, 232.dp, 8.dp, 58.dp, RedesignDockMode.Sub, route.title)
+        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = true)
     is RedesignRoute.Artist ->
-        RedesignDockSpec(58.dp, 8.dp, 232.dp, 8.dp, 58.dp, RedesignDockMode.Sub, route.name)
+        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Sub, route.name, showMini = true)
     RedesignRoute.Settings ->
-        RedesignDockSpec(58.dp, 8.dp, 232.dp, 8.dp, 58.dp, RedesignDockMode.Sub, "Settings")
-    is RedesignRoute.SettingsSub ->
-        RedesignDockSpec(58.dp, 8.dp, 232.dp, 8.dp, 58.dp, RedesignDockMode.Sub, route.title)
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "Settings", showMini = false)
+    is RedesignRoute.NativeSettings ->
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = false)
 }
 
+private val MaxRailWidth = 324.dp
+
 private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
+
+@Composable
+private fun rememberDockDp(target: Dp, live: Boolean, reduceMotion: Boolean): () -> Dp {
+    val anim = remember { Animatable(target, Dp.VectorConverter) }
+    LaunchedEffect(target, live, reduceMotion) {
+        if (live || reduceMotion) anim.snapTo(target) else anim.animateTo(target, RedesignMotion.dockDpSpring())
+    }
+    return { if (live || reduceMotion) target else anim.value.coerceAtLeast(0.dp) }
+}
+
+private fun Modifier.dockSize(width: () -> Dp, height: () -> Dp): Modifier =
+    layout { measurable, _ ->
+        val w = width().roundToPx().coerceAtLeast(0)
+        val h = height().roundToPx().coerceAtLeast(0)
+        val placeable = measurable.measure(Constraints.fixed(w, h))
+        layout(w, h) { placeable.place(0, 0) }
+    }
+
+/**
+ * Pure solid tonal capsule — ZERO 1px fake-glass borders.
+ * Reads playerMix & alpha strictly in draw phase for zero-jank frame pacing.
+ */
+private fun Modifier.solidTonalCapsule(
+    mix: () -> Float,
+    normalBg: Color,
+    playerBg: Color,
+    visibility: () -> Float = { 1f },
+): Modifier = this
+    .graphicsLayer {
+        alpha = visibility()
+        shadowElevation = (1f - mix() * 0.35f) * 9.dp.toPx()
+        shape = CircleShape
+        clip = false
+    }
+    .clip(CircleShape)
+    .drawBehind {
+        drawRect(lerp(normalBg, playerBg, mix()))
+    }
 
 @Composable
 fun RedesignMorphingDock(
@@ -113,237 +169,265 @@ fun RedesignMorphingDock(
     onSkipNext: () -> Unit,
     onSubOverflow: (Rect) -> Unit,
     modifier: Modifier = Modifier,
+    hasActiveTrack: Boolean = false,
+    miniPlayer: (@Composable () -> Unit)? = null,
 ) {
-    val curSpec = remember(currentRoute) { redesignDockSpecFor(currentRoute) }
-    val prevSpec = remember(previousRoute) { previousRoute?.let(::redesignDockSpecFor) }
+    val reduceMotion = rememberReduceMotion()
+    val chrome = LocalSyncotubeChrome.current
+    val curSpec = remember(currentRoute, scrolledDown) { redesignDockSpecFor(currentRoute, scrolledDown) }
+    val prevSpec = remember(previousRoute) { previousRoute?.let { redesignDockSpecFor(it, false) } }
     val p = morphProgress.coerceIn(0f, 1f)
+    val blending = prevSpec != null && p > 0.001f
 
-    val targetLeftW = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.leftW, prevSpec.leftW, p) else curSpec.leftW
-    val targetLeftG = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.leftGap, prevSpec.leftGap, p) else curSpec.leftGap
-    val targetCenterW = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.centerW, prevSpec.centerW, p) else curSpec.centerW
-    val targetRightG = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.rightGap, prevSpec.rightGap, p) else curSpec.rightGap
-    val targetRightW = if (prevSpec != null && p > 0.001f) lerpDp(curSpec.rightW, prevSpec.rightW, p) else curSpec.rightW
+    fun blended(cur: Dp, prev: Dp?): Dp = if (blending && prev != null) lerpDp(cur, prev, p) else cur
 
-    val leftWAnim = remember { Animatable(targetLeftW, Dp.VectorConverter) }
-    val leftGAnim = remember { Animatable(targetLeftG, Dp.VectorConverter) }
-    val centerWAnim = remember { Animatable(targetCenterW, Dp.VectorConverter) }
-    val rightGAnim = remember { Animatable(targetRightG, Dp.VectorConverter) }
-    val rightWAnim = remember { Animatable(targetRightW, Dp.VectorConverter) }
+    val targetLeftW = blended(curSpec.leftW, prevSpec?.leftW)
+    val targetRightW = blended(curSpec.rightW, prevSpec?.rightW)
+    val leftW = rememberDockDp(targetLeftW, isLiveDragging, reduceMotion)
+    val leftGap = rememberDockDp(blended(curSpec.leftGap, prevSpec?.leftGap), isLiveDragging, reduceMotion)
+    val centerW = rememberDockDp(blended(curSpec.centerW, prevSpec?.centerW), isLiveDragging, reduceMotion)
+    val rightGap = rememberDockDp(blended(curSpec.rightGap, prevSpec?.rightGap), isLiveDragging, reduceMotion)
+    val rightW = rememberDockDp(targetRightW, isLiveDragging, reduceMotion)
+    val dockH = rememberDockDp(blended(curSpec.height, prevSpec?.height), isLiveDragging, reduceMotion)
 
-    LaunchedEffect(targetLeftW, isLiveDragging) {
-        if (isLiveDragging) leftWAnim.snapTo(targetLeftW) else leftWAnim.animateTo(targetLeftW, RedesignMotion.dockDpSpring())
+    // Continuous playerMix
+    val curPlayerF = if (curSpec.mode == RedesignDockMode.Player) 1f else 0f
+    val prevPlayerF = if (prevSpec?.mode == RedesignDockMode.Player) 1f else 0f
+    val rawPlayerMix = if (blending) curPlayerF + (prevPlayerF - curPlayerF) * p else curPlayerF
+    val playerMixAnim = remember { Animatable(rawPlayerMix) }
+    LaunchedEffect(rawPlayerMix, isLiveDragging, reduceMotion) {
+        if (isLiveDragging || reduceMotion) playerMixAnim.snapTo(rawPlayerMix)
+        else playerMixAnim.animateTo(rawPlayerMix, RedesignMotion.spatialSpring())
     }
-    LaunchedEffect(targetLeftG, isLiveDragging) {
-        if (isLiveDragging) leftGAnim.snapTo(targetLeftG) else leftGAnim.animateTo(targetLeftG, RedesignMotion.dockDpSpring())
-    }
-    LaunchedEffect(targetCenterW, isLiveDragging) {
-        if (isLiveDragging) centerWAnim.snapTo(targetCenterW) else centerWAnim.animateTo(targetCenterW, RedesignMotion.dockDpSpring())
-    }
-    LaunchedEffect(targetRightG, isLiveDragging) {
-        if (isLiveDragging) rightGAnim.snapTo(targetRightG) else rightGAnim.animateTo(targetRightG, RedesignMotion.dockDpSpring())
-    }
-    LaunchedEffect(targetRightW, isLiveDragging) {
-        if (isLiveDragging) rightWAnim.snapTo(targetRightW) else rightWAnim.animateTo(targetRightW, RedesignMotion.dockDpSpring())
-    }
+    val playerMix: () -> Float = { (if (isLiveDragging || reduceMotion) rawPlayerMix else playerMixAnim.value).coerceIn(0f, 1f) }
 
-    val activeMode = if (prevSpec != null && p >= 0.5f) prevSpec.mode else curSpec.mode
-    val activeTitle = if (prevSpec != null && p >= 0.5f) prevSpec.title else curSpec.title
-
-    val curPlayerW = if (curSpec.mode == RedesignDockMode.Player) 1f else 0f
-    val prevPlayerW = if (prevSpec?.mode == RedesignDockMode.Player) 1f else 0f
-    val rawPlayerMix = (curPlayerW + (prevPlayerW - curPlayerW) * p).coerceIn(0f, 1f)
-    val playerMixAnim by animateFloatAsState(rawPlayerMix, RedesignMotion.spatialSpring(), label = "playerMix")
-    val effectivePlayerMix = if (isLiveDragging) rawPlayerMix else playerMixAnim
-
-    val hidden = activeMode == RedesignDockMode.Hidden
-    val dockAlpha by animateFloatAsState(if (hidden) 0f else 1f, RedesignMotion.microSpring(), label = "dockAlpha")
-    val safariScale by animateFloatAsState(
-        targetValue = if (activeMode == RedesignDockMode.Root && scrolledDown && !isLiveDragging) 0.84f else 1f,
-        animationSpec = RedesignMotion.spatialSpring(),
-        label = "safariScale",
-    )
-    val safariOffsetY by animateFloatAsState(
-        targetValue = if (activeMode == RedesignDockMode.Root && scrolledDown && !isLiveDragging) 4f else 0f,
-        animationSpec = RedesignMotion.spatialSpring(),
-        label = "safariOffsetY",
+    // Continuous hidden state (Lyrics / Login)
+    val curHideF = if (curSpec.mode == RedesignDockMode.Hidden) 1f else 0f
+    val prevHideF = if (prevSpec?.mode == RedesignDockMode.Hidden) 1f else 0f
+    val rawHide = if (blending) curHideF + (prevHideF - curHideF) * p else curHideF
+    val hideFactor by animateFloatAsState(
+        targetValue = rawHide,
+        animationSpec = if (isLiveDragging || reduceMotion) RedesignMotion.effectsTween(1) else RedesignMotion.spatialSpring(),
+        label = "dockHide",
     )
 
-    val normalBg = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f)
-    val playerBg = Color.White.copy(alpha = 0.14f)
-    val capBg = lerp(normalBg, playerBg, effectivePlayerMix)
+    // Continuous Mini-Player visibility (no abrupt 50% snap during Predictive Back!)
+    val curMiniF = if (hasActiveTrack && curSpec.showMini) 1f else 0f
+    val prevMiniF = if (hasActiveTrack && prevSpec?.showMini == true) 1f else 0f
+    val rawMiniVis = if (blending) curMiniF + (prevMiniF - curMiniF) * p else curMiniF
+    val miniVis by animateFloatAsState(
+        targetValue = rawMiniVis,
+        animationSpec = if (isLiveDragging || reduceMotion) RedesignMotion.effectsTween(1) else RedesignMotion.spatialSpring(),
+        label = "miniVis",
+    )
 
-    val normalBorder = MaterialTheme.colorScheme.outlineVariant
-    val playerBorder = Color.White.copy(alpha = 0.20f)
-    val capBorder = lerp(normalBorder, playerBorder, effectivePlayerMix)
+    // Continuous per-layer opacities (eliminates abrupt 50% content snap!)
+    fun targetLayerAlpha(mode: RedesignDockMode): Float {
+        val a = if (curSpec.mode == mode) 1f else 0f
+        val b = if (prevSpec?.mode == mode) 1f else 0f
+        return if (blending) a + (b - a) * p else a
+    }
+    val opTabs by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Root), RedesignMotion.effectsTween(150), label = "opTabs")
+    val opSearch by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Search), RedesignMotion.effectsTween(150), label = "opSearch")
+    val opSub by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Sub), RedesignMotion.effectsTween(150), label = "opSub")
+    val opPlayer by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Player), RedesignMotion.effectsTween(150), label = "opPlayer")
 
-    val capContentColor = lerp(MaterialTheme.colorScheme.onSurface, Color.White, effectivePlayerMix)
-    val centerAlpha = if (isLiveDragging) (0.35f + abs(p - 0.5f) * 1.3f).coerceIn(0.35f, 1f) else 1f
-
-    var rightBounds by remember { mutableStateOf(Rect.Zero) }
+    val activeMode = if (blending && p >= 0.5f && prevSpec != null) prevSpec.mode else curSpec.mode
+    val leftVis: () -> Float = { (leftW().value / 20f).coerceIn(0f, 1f) }
+    val rightVis: () -> Float = { (rightW().value / 20f).coerceIn(0f, 1f) }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp),
-        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 12.dp)
+            .graphicsLayer {
+                translationY = hideFactor * 110.dp.toPx()
+                alpha = (1f - hideFactor).coerceIn(0f, 1f)
+            },
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        val fitScale = ((maxWidth - 20.dp) / 364.dp).coerceAtMost(1f)
-        val totalScale = fitScale * safariScale
-
-        Row(
-            modifier = Modifier
-                .width(364.dp)
-                .height(58.dp)
-                .graphicsLayer {
-                    scaleX = totalScale
-                    scaleY = totalScale
-                    translationY = safariOffsetY * density + (1f - dockAlpha) * 76f * density
-                    alpha = dockAlpha
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        val fitScale = ((maxWidth.value - 24f) / MaxRailWidth.value).coerceIn(0.82f, 1f)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                scaleX = fitScale
+                scaleY = fitScale
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            },
         ) {
-            val lw = leftWAnim.value
-            if (lw > 1.dp) {
+            if (miniPlayer != null && miniVis > 0.01f) {
                 Box(
                     modifier = Modifier
-                        .width(lw)
-                        .height(58.dp)
-                        .alpha((lw / 24.dp).coerceIn(0f, 1f))
-                        .shadow(if (effectivePlayerMix > 0.5f) 0.dp else 8.dp, CircleShape, clip = false)
-                        .clip(CircleShape)
-                        .background(capBg)
-                        .border(BorderStroke(1.dp, capBorder), CircleShape)
-                        .clickable(enabled = lw > 24.dp, onClick = onBack),
-                    contentAlignment = Alignment.Center,
+                        .width(MaxRailWidth)
+                        .padding(bottom = (8f * miniVis).dp)
+                        .graphicsLayer {
+                            alpha = miniVis
+                            translationY = (1f - miniVis) * 14.dp.toPx()
+                            scaleX = 0.95f + miniVis * 0.05f
+                            scaleY = 0.95f + miniVis * 0.05f
+                        },
                 ) {
-                    if (lw > 26.dp) {
-                        Icon(
-                            imageVector = if (activeMode == RedesignDockMode.Search) MetrolistIcons.Filled.Close else MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = capContentColor,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    miniPlayer()
                 }
             }
 
-            if (leftGAnim.value > 0.5.dp) Spacer(Modifier.width(leftGAnim.value))
-
-            Box(
-                modifier = Modifier
-                    .width(centerWAnim.value)
-                    .height(58.dp)
-                    .shadow(if (effectivePlayerMix > 0.5f) 0.dp else 8.dp, CircleShape, clip = false)
-                    .clip(CircleShape)
-                    .background(capBg)
-                    .border(BorderStroke(1.dp, capBorder), CircleShape),
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
-                Box(modifier = Modifier.fillMaxSize().alpha(centerAlpha), contentAlignment = Alignment.Center) {
-                    when (activeMode) {
-                        RedesignDockMode.Root -> {
-                            Row(modifier = Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                RedesignDockTab("Home", rootTab == RedesignRoute.Home, MetrolistIcons.Filled.Home, { onSelectRoot(RedesignRoute.Home) }, Modifier.weight(1f))
-                                RedesignDockTab("Library", rootTab == RedesignRoute.Library, MetrolistIcons.Filled.LibraryMusic, { onSelectRoot(RedesignRoute.Library) }, Modifier.weight(1f))
-                            }
+                // LEFT CAPSULE (Back / Close — subtle primaryContainer accent on Subpages)
+                val leftBg = if (activeMode == RedesignDockMode.Sub) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    chrome.dockSurface
+                }
+                val leftFg = if (activeMode == RedesignDockMode.Sub) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    chrome.dockOnSurface
+                }
+                Box(
+                    modifier = Modifier
+                        .dockSize(leftW, dockH)
+                        .solidTonalCapsule(playerMix, leftBg, chrome.mediaPillSurface, leftVis)
+                        .then(
+                            if (targetLeftW > 20.dp) {
+                                Modifier.elasticPress(0.92f).clickable(onClick = onBack)
+                            } else Modifier,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (activeMode == RedesignDockMode.Search) MetrolistIcons.Filled.Close else MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = if (activeMode == RedesignDockMode.Search) "Close search" else "Back",
+                        tint = leftFg,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+
+                Spacer(Modifier.dockSize(leftGap, dockH))
+
+                // CENTER CAPSULE (Continuous crossfading layers)
+                Box(
+                    modifier = Modifier
+                        .dockSize(centerW, dockH)
+                        .solidTonalCapsule(playerMix, chrome.dockSurface, chrome.mediaPillSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (opTabs > 0.02f) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = opTabs }) {
+                            RootDockTabs(
+                                rootTab = rootTab,
+                                compact = scrolledDown,
+                                onSelectRoot = onSelectRoot,
+                            )
                         }
-                        RedesignDockMode.Search -> {
+                    }
+                    if (opSearch > 0.02f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp)
+                                .graphicsLayer { alpha = opSearch },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = onSearchChange,
                                 singleLine = true,
+                                textStyle = TextStyle(
+                                    color = chrome.dockOnSurface,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
-                                textStyle = TextStyle(color = capContentColor, fontSize = 14.5.sp, fontWeight = FontWeight.Medium),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 decorationBox = { inner ->
                                     if (searchQuery.isEmpty()) {
-                                        Text("Search YouTube Music...", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.5.sp)
+                                        Text(
+                                            "Search songs, artists...",
+                                            color = chrome.dockOnSurfaceMuted,
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                     inner()
                                 },
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        RedesignDockMode.Player -> {
-                            val playCorner by animateDpAsState(if (isPlaying) 18.dp else 26.dp, RedesignMotion.microSpring(), label = "playCorner")
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(Color.White.copy(alpha = 0.13f)).clickable(onClick = onSkipPrev),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(MetrolistIcons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(24.dp))
-                                }
-                                Box(
-                                    modifier = Modifier.weight(1.25f).fillMaxHeight().clip(RoundedCornerShape(playCorner)).background(Color.White).clickable(onClick = onTogglePlay),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPlaying) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
-                                        contentDescription = "Play or Pause",
-                                        tint = Color(0xFF161518),
-                                        modifier = Modifier.size(26.dp),
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(Color.White.copy(alpha = 0.13f)).clickable(onClick = onSkipNext),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(MetrolistIcons.Filled.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(24.dp))
-                                }
-                            }
-                        }
-                        RedesignDockMode.Sub -> {
+                    }
+                    if (opSub > 0.02f) {
+                        val title = curSpec.title.ifEmpty { prevSpec?.title ?: "" }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 18.dp)
+                                .graphicsLayer { alpha = opSub },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                text = activeTitle,
-                                color = capContentColor,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = title,
+                                color = chrome.dockOnSurface,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                             )
                         }
-                        RedesignDockMode.Hidden -> Unit
+                    }
+                    if (opPlayer > 0.02f) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = opPlayer }) {
+                            IntegratedPlayerTransport(
+                                isPlaying = isPlaying,
+                                onTogglePlay = onTogglePlay,
+                                onSkipPrev = onSkipPrev,
+                                onSkipNext = onSkipNext,
+                            )
+                        }
                     }
                 }
-            }
 
-            if (rightGAnim.value > 0.5.dp) Spacer(Modifier.width(rightGAnim.value))
+                Spacer(Modifier.dockSize(rightGap, dockH))
 
-            val rw = rightWAnim.value
-            if (rw > 1.dp) {
+                // RIGHT CAPSULE (Search / Clear / Overflow)
+                var overflowBounds = remember { Rect.Zero }
                 Box(
                     modifier = Modifier
-                        .width(rw)
-                        .height(58.dp)
-                        .alpha((rw / 24.dp).coerceIn(0f, 1f))
-                        .shadow(if (effectivePlayerMix > 0.5f) 0.dp else 8.dp, CircleShape, clip = false)
-                        .clip(CircleShape)
-                        .background(capBg)
-                        .border(BorderStroke(1.dp, capBorder), CircleShape)
-                        .onGloballyPositioned { rightBounds = it.boundsInRoot() }
-                        .clickable(enabled = rw > 24.dp) {
-                            when (activeMode) {
-                                RedesignDockMode.Root -> onOpenSearch()
-                                RedesignDockMode.Search -> onSearchChange("")
-                                RedesignDockMode.Sub -> onSubOverflow(rightBounds)
-                                else -> Unit
-                            }
-                        },
+                        .dockSize(rightW, dockH)
+                        .solidTonalCapsule(playerMix, chrome.dockSurface, chrome.mediaPillSurface, rightVis)
+                        .onGloballyPositioned { overflowBounds = it.boundsInRoot() }
+                        .then(
+                            if (targetRightW > 20.dp) {
+                                Modifier.elasticPress(0.92f).clickable {
+                                    when (activeMode) {
+                                        RedesignDockMode.Root -> onOpenSearch()
+                                        RedesignDockMode.Search -> onSearchChange("")
+                                        RedesignDockMode.Sub -> onSubOverflow(overflowBounds)
+                                        else -> Unit
+                                    }
+                                }
+                            } else Modifier,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (rw > 26.dp) {
-                        val ic = when (activeMode) {
+                    Icon(
+                        imageVector = when (activeMode) {
                             RedesignDockMode.Root -> MetrolistIcons.Filled.Search
                             RedesignDockMode.Search -> MetrolistIcons.Filled.Close
                             else -> MetrolistIcons.Filled.MoreVert
-                        }
-                        Icon(ic, contentDescription = "Action", tint = capContentColor, modifier = Modifier.size(22.dp))
-                    }
+                        },
+                        contentDescription = when (activeMode) {
+                            RedesignDockMode.Root -> "Search"
+                            RedesignDockMode.Search -> "Clear search"
+                            else -> "More options"
+                        },
+                        tint = chrome.dockOnSurface,
+                        modifier = Modifier.size(21.dp),
+                    )
                 }
             }
         }
@@ -351,22 +435,145 @@ fun RedesignMorphingDock(
 }
 
 @Composable
-private fun RedesignDockTab(
+private fun RootDockTabs(
+    rootTab: RedesignRoute,
+    compact: Boolean,
+    onSelectRoot: (RedesignRoute) -> Unit,
+) {
+    val chrome = LocalSyncotubeChrome.current
+    val isLibrary = rootTab == RedesignRoute.Library
+    val indicatorBias by animateFloatAsState(
+        targetValue = if (isLibrary) 1f else 0f,
+        animationSpec = RedesignMotion.spatialSpring(),
+        label = "tabIndicator",
+    )
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(4.dp)
+            .selectableGroup(),
+    ) {
+        val halfW = maxWidth / 2f
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(halfW)
+                .graphicsLayer { translationX = halfW.toPx() * indicatorBias }
+                .clip(CircleShape)
+                .background(chrome.dockPillActive),
+        )
+        Row(Modifier.fillMaxSize()) {
+            DockTabCell(
+                label = "Home",
+                icon = MetrolistIcons.Filled.Home,
+                selected = !isLibrary,
+                compact = compact,
+                onClick = { onSelectRoot(RedesignRoute.Home) },
+                modifier = Modifier.weight(1f),
+            )
+            DockTabCell(
+                label = "Library",
+                icon = MetrolistIcons.Filled.LibraryMusic,
+                selected = isLibrary,
+                compact = compact,
+                onClick = { onSelectRoot(RedesignRoute.Library) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DockTabCell(
     label: String,
-    selected: Boolean,
     icon: ImageVector,
+    selected: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    val fg = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val chrome = LocalSyncotubeChrome.current
+    val fg = if (selected) chrome.dockPillActiveContent else chrome.dockOnSurfaceMuted
     Row(
-        modifier = modifier.fillMaxHeight().clip(CircleShape).background(bg).clickable(onClick = onClick),
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .elasticPress(0.94f)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(7.dp))
-        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 17.dp else 19.dp))
+        Spacer(Modifier.width(if (compact) 5.dp else 6.dp))
+        Text(
+            text = label,
+            color = fg,
+            fontSize = if (compact) 12.5.sp else 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/**
+ * Integrated segmented Player transport inside the single dark outer capsule.
+ * Prev and Next are borderless segments; only Play/Pause carries the filled shape-morphing white pill.
+ */
+@Composable
+private fun IntegratedPlayerTransport(
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
+    onSkipPrev: () -> Unit,
+    onSkipNext: () -> Unit,
+) {
+    val playRadius by animateDpAsState(
+        targetValue = if (isPlaying) 14.dp else 24.dp,
+        animationSpec = RedesignMotion.spatialSpring(),
+        label = "playShape",
+    )
+    Row(
+        modifier = Modifier.fillMaxSize().padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .elasticPress(0.90f)
+                .clickable(onClick = onSkipPrev),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MetrolistIcons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+        Box(
+            modifier = Modifier
+                .weight(1.35f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(playRadius))
+                .background(Color.White)
+                .elasticPress(0.94f)
+                .clickable(onClick = onTogglePlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isPlaying) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = Color(0xFF141518),
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .elasticPress(0.90f)
+                .clickable(onClick = onSkipNext),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MetrolistIcons.Filled.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(24.dp))
+        }
     }
 }

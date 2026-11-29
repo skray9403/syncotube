@@ -299,23 +299,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 val app = application as App
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
-                var useClassicUi by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { startupPresentation.contentLaidOut = true }) {
-                    if (onboardingComplete && !useClassicUi) {
-                        SyncotubeRedesignApp(onSwitchToClassicUi = { useClassicUi = true })
-                    } else if (onboardingComplete) {
-                        MetrolistApp(
-                            navigationSaveKey = navigationRestoration.saveKey,
-                            incomingIntent = incomingIntentState.value,
-                            incomingPlaybackSong = incomingPlaybackSong,
-                            onExitApp = ::exitApp,
-                            onIncomingIntentConsumed = { consumed ->
-                                if (incomingIntentState.value === consumed) {
-                                    incomingIntentState.value = null
-                                    setIntent(Intent(this@MainActivity, MainActivity::class.java))
-                                }
-                            },
-                        )
+                    if (onboardingComplete) {
+                        SyncotubeRedesignApp()
                     } else {
                         CompositionLocalProvider(LocalIsTv provides false) {
                             MetrolistTheme {

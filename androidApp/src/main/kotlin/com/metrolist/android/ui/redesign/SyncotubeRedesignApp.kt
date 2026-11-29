@@ -1,34 +1,34 @@
 package com.metrolist.android.ui.redesign
 
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,79 +36,72 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
+import coil3.imageLoader
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.AndroidPlaybackController
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.screens.LoginScreen
+import com.metrolist.android.ui.screens.SettingsScreen
+import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isAvailableOffline
+import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
-import kotlin.math.max
 import kotlin.math.pow
 
-private class LivePlayerToMiniClipShape(private val progress: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val e = (1f - (1f - progress.coerceIn(0f, 1f)).pow(1.35f))
-        val sidePx = with(density) { 14.dp.toPx() } * e
-        val bottomDockClearancePx = with(density) { 80.dp.toPx() }
-        val miniHeightPx = with(density) { 60.dp.toPx() }
-        val targetTop = (size.height - bottomDockClearancePx - miniHeightPx).coerceAtLeast(0f)
-        val topPx = targetTop * e
-        val bottomPx = size.height - bottomDockClearancePx * e
-        val radPx = with(density) { 20.dp.toPx() } * e
-        return Outline.Rounded(
-            RoundRect(
-                left = sidePx,
-                top = topPx,
-                right = (size.width - sidePx).coerceAtLeast(sidePx + 1f),
-                bottom = bottomPx.coerceAtLeast(topPx + 1f),
-                radiusX = radPx,
-                radiusY = radPx,
-            )
-        )
-    }
-}
-
 @Composable
-fun SyncotubeRedesignApp(
-    onSwitchToClassicUi: () -> Unit,
-) {
+fun SyncotubeRedesignApp() {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val playerConnection: PlayerConnection = koinInject()
     val playbackController = remember(playerConnection) { AndroidPlaybackController(playerConnection, scope) }
     val homeVm: HomeViewModel = koinViewModel()
     val searchVm: SearchViewModel = koinViewModel()
     val libraryVm: LibraryViewModel = koinViewModel()
+    val historyVm: HistoryViewModel = koinViewModel()
     val playerVm: PlayerViewModel = koinInject()
+    val database: MusicDatabase = koinInject()
 
     LaunchedEffect(playerConnection) { playerConnection.ensureConnected() }
     LaunchedEffect(libraryVm) { libraryVm.setActive(true); libraryVm.refresh(false) }
+    LaunchedEffect(historyVm) { historyVm.loadHistory() }
 
     val playbackState by playbackController.state.collectAsState()
     val homeState by homeVm.shared.uiState.collectAsState()
     val searchState by searchVm.shared.uiState.collectAsState()
     val libraryState by libraryVm.uiState.collectAsState()
+    val historyState by historyVm.uiState.collectAsState()
     val playerUiState by playerVm.uiState.collectAsState()
+    val cachedSongIds by remember(database) {
+        database.dao().cachedAudioIds().map { it.toSet() }.distinctUntilChanged()
+    }.collectAsState(initial = emptySet())
 
     var backStack by remember { mutableStateOf<List<RedesignRoute>>(listOf(RedesignRoute.Home)) }
     var rootTab by remember { mutableStateOf<RedesignRoute>(RedesignRoute.Home) }
@@ -116,16 +109,45 @@ fun SyncotubeRedesignApp(
     var activeSheet by remember { mutableStateOf(RedesignSheet.None) }
     var contextMenu by remember { mutableStateOf<RedesignContextMenuRequest?>(null) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
-    var darkOverride by remember { mutableStateOf<Boolean?>(null) }
-    var dynamicColor by remember { mutableStateOf(true) }
 
     var backProgress by remember { mutableFloatStateOf(0f) }
+    var backEdgeDir by remember { mutableIntStateOf(1) }
     var isLiveDragging by remember { mutableStateOf(false) }
     var lastCommitWasPredictive by remember { mutableStateOf(false) }
-    val playerExpandAnim = remember { Animatable(0f) }
 
+    // Smooth, glitch-free Mini-Player <-> Full-Player expansion progress (0f = collapsed, 1f = expanded)
+    val playerExpand = remember { Animatable(0f) }
     val currentRoute = backStack.last()
     val previousRoute = if (backStack.size > 1) backStack[backStack.size - 2] else null
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == RedesignRoute.Player && !lastCommitWasPredictive) {
+            playerExpand.snapTo(0.18f)
+            playerExpand.animateTo(1f, RedesignMotion.playerExpandSpring())
+        } else {
+            playerExpand.snapTo(1f)
+        }
+        lastCommitWasPredictive = false
+    }
+
+    // Dynamic artwork-derived Player & Lyrics ambient palette
+    var playerAmbient by remember { mutableStateOf(Color(0xFF16131C)) }
+    val currentArtUrl = playbackState.currentSong?.thumbnail
+    LaunchedEffect(currentArtUrl) {
+        if (currentArtUrl.isNullOrBlank()) {
+            playerAmbient = Color(0xFF16131C)
+        } else {
+            val extracted = runCatching {
+                PlayerColorExtractor.extractColors(
+                    context = context,
+                    imageLoader = context.imageLoader,
+                    artworkUrl = currentArtUrl,
+                    fallbackColor = Color(0xFF16131C),
+                )
+            }.getOrNull()
+            playerAmbient = clampPlayerAmbientColor(extracted?.dominant)
+        }
+    }
 
     fun showToast(msg: String) {
         toastMsg = msg
@@ -136,296 +158,330 @@ fun SyncotubeRedesignApp(
     }
 
     fun push(route: RedesignRoute) {
-        if (backStack.last() == route) return
+        if (backStack.lastOrNull() == route) return
         scrolledDown = false
-        contextMenu = null
-        activeSheet = RedesignSheet.None
-        backStack = backStack + route
+        if (route == RedesignRoute.Home || route == RedesignRoute.Library) {
+            rootTab = route
+            backStack = listOf(route)
+        } else {
+            backStack = backStack + route
+        }
     }
 
     fun pop() {
-        if (backStack.size <= 1) return
-        contextMenu = null
-        backStack = backStack.dropLast(1)
-    }
-
-    fun selectRoot(tab: RedesignRoute) {
-        rootTab = tab
-        scrolledDown = false
-        contextMenu = null
-        backStack = listOf(tab)
-    }
-
-    fun expandPlayerFromMini() {
-        if (backStack.last() == RedesignRoute.Player || playbackState.currentSong == null) return
-        lastCommitWasPredictive = true
-        backStack = backStack + RedesignRoute.Player
-        scope.launch {
-            isLiveDragging = true
-            playerExpandAnim.snapTo(1f)
-            backProgress = 1f
-            playerExpandAnim.animateTo(0f, tween(340, easing = RedesignMotion.EmphasizedDecelerate)) { backProgress = value }
-            backProgress = 0f
-            isLiveDragging = false
-            lastCommitWasPredictive = false
+        if (backStack.size > 1) {
+            scrolledDown = false
+            backStack = backStack.dropLast(1)
         }
     }
 
-    fun collapsePlayerToMini(startP: Float = 0f) {
-        if (backStack.last() != RedesignRoute.Player) { pop(); return }
-        scope.launch {
-            isLiveDragging = true
-            playerExpandAnim.snapTo(startP)
-            playerExpandAnim.animateTo(1f, tween(280, easing = RedesignMotion.EmphasizedDecelerate)) { backProgress = value }
-            lastCommitWasPredictive = true
-            pop()
-            backProgress = 0f
-            isLiveDragging = false
-        }
+    val systemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (Settings.shared.themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.PURE_BLACK -> true
+        ThemeMode.AUTO -> systemDark
+    }
+    val dynamicColor = Settings.shared.dynamicTheme
+
+    val isDarkContentRoute = currentRoute == RedesignRoute.Player || currentRoute == RedesignRoute.Lyrics || isDarkTheme
+
+    fun openSongContextMenu(song: SongItem, anchor: Rect, forceDark: Boolean) {
+        val liked = SongLikeState.isLiked(song.id)
+        val offline = song.isAvailableOffline(cachedSongIds)
+        contextMenu = RedesignContextMenuRequest(
+            title = song.title,
+            anchor = anchor,
+            forceDarkSurface = forceDark,
+            actions = listOf(
+                RedesignMenuAction("Play next", MetrolistIcons.Filled.PlayArrow) {
+                    playbackController.playNext(listOf(song))
+                    showToast("Playing next: ${song.title}")
+                },
+                RedesignMenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic) {
+                    playbackController.addToQueue(listOf(song))
+                    showToast("Added to queue")
+                },
+                RedesignMenuAction("Start radio", MetrolistIcons.Filled.Radio) {
+                    playbackController.startRadio(song)
+                    showToast("Radio started")
+                },
+                RedesignMenuAction(
+                    label = if (liked) "Unlike" else "Like song",
+                    icon = if (liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Filled.FavoriteBorder,
+                    dividerBefore = true,
+                ) {
+                    scope.launch {
+                        SongLikeState.toggleLike(song)
+                        showToast(if (liked) "Removed from Liked songs" else "Added to Liked songs")
+                    }
+                },
+                RedesignMenuAction("Go to artist", MetrolistIcons.Filled.Person) {
+                    val artist = song.artists.firstOrNull()
+                    if (artist != null) {
+                        push(RedesignRoute.Artist(artist.id.orEmpty(), artist.name, song.thumbnail))
+                    } else {
+                        showToast("Artist details unavailable")
+                    }
+                },
+                RedesignMenuAction(
+                    label = if (offline) "Remove download" else "Download",
+                    icon = MetrolistIcons.Filled.Download,
+                    dividerBefore = true,
+                ) {
+                    showToast(if (offline) "Manage downloads in Downloads" else "Download queued")
+                },
+            ),
+        )
     }
 
-    fun openYtItem(item: YTItem) {
-        when (item) {
-            is AlbumItem -> push(RedesignRoute.Album(item.id, item.title, item.artists.joinToString(", ") { it.name }, item.thumbnail))
-            is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.thumbnail))
-            is ArtistItem -> push(RedesignRoute.Artist(item.id, item.title, item.thumbnail))
-            is SongItem -> playbackController.play(item, listOf(item))
-            else -> showToast("Opened ${item.title}")
+    // Native 1:1 Predictive Back (Continuous C1 opacity & dock crossfade — zero discontinuity!)
+    PredictiveBackHandler(enabled = backStack.size > 1 || contextMenu != null || activeSheet != RedesignSheet.None) { progressFlow ->
+        if (contextMenu != null) {
+            contextMenu = null
+            return@PredictiveBackHandler
         }
-    }
-
-    fun songMenuEntries(song: SongItem): List<RedesignContextMenuEntry> = listOf(
-        RedesignContextMenuEntry("Play next") { playbackController.playNext(listOf(song)); showToast("Queued next") },
-        RedesignContextMenuEntry("Add to queue") { playbackController.addToQueue(listOf(song)); showToast("Added to queue") },
-        RedesignContextMenuEntry("Start radio") { playbackController.startRadio(song); showToast("Starting radio...") },
-        RedesignContextMenuEntry(if (SongLikeState.isLiked(song.id)) "Remove from Liked" else "Add to Liked") {
-            SongLikeState.toggleLike(song)
-            showToast("Updated Liked songs")
-        },
-        RedesignContextMenuEntry("Go to artist") {
-            val artist = song.artists.firstOrNull { !it.id.isNullOrBlank() }
-            if (artist?.id != null) push(RedesignRoute.Artist(artist.id!!, artist.name, artist.thumbnail))
-            else showToast("Artist page unavailable")
-        },
-    )
-
-    // Native Android 1:1 Predictive Back — zero-stutter on both Player collapse & all sub-screens!
-    PredictiveBackHandler(enabled = backStack.size > 1) { progressFlow ->
+        if (activeSheet != RedesignSheet.None) {
+            activeSheet = RedesignSheet.None
+            return@PredictiveBackHandler
+        }
         try {
             isLiveDragging = true
-            progressFlow.collect { event -> backProgress = event.progress.coerceIn(0f, 1f) }
+            progressFlow.collect { event ->
+                backProgress = event.progress.coerceIn(0f, 1f)
+                backEdgeDir = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+            }
+            isLiveDragging = false
             lastCommitWasPredictive = true
+            backProgress = 0f
             pop()
         } catch (_: CancellationException) {
-            // Cancelled gesture
-        } finally {
-            backProgress = 0f
             isLiveDragging = false
+            backProgress = 0f
         }
     }
 
-    val darkTheme = darkOverride ?: isSystemInDarkTheme()
-    RedesignTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-        ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val isPlayer = currentRoute == RedesignRoute.Player
-                val activeDrag = isLiveDragging && backProgress > 0.002f && previousRoute != null
-                val eased = 1f - (1f - backProgress).pow(1.45f)
+    val downloadedCount = remember(libraryState.items, cachedSongIds) {
+        libraryState.items.filterIsInstance<SongItem>().count { it.isAvailableOffline(cachedSongIds) }
+    }
 
-                @Composable
-                fun renderRoute(route: RedesignRoute) {
-                    when (route) {
-                        RedesignRoute.Home -> RedesignHomeScreen(
-                            homeState = homeState,
-                            currentSongId = playbackState.currentSong?.id,
-                            onScrollChanged = { scrolledDown = it },
-                            onSelectChip = { homeVm.shared.toggleChip(it) },
-                            onRefresh = { homeVm.shared.refresh {} },
-                            onPlaySong = { s, q -> playbackController.play(s, q) },
-                            onOpenItem = ::openYtItem,
-                            onSongMenuButton = { s, r -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), anchorRect = r) },
-                            onSongMenuLongPress = { s, pt -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), tapPosition = pt) },
-                            onOpenSettings = { push(RedesignRoute.Settings) },
-                            onOpenAccount = { activeSheet = RedesignSheet.Account },
-                        )
-                        RedesignRoute.Library -> RedesignLibraryScreen(
-                            libraryState = libraryState,
-                            currentSongId = playbackState.currentSong?.id,
-                            onScrollChanged = { scrolledDown = it },
-                            onRefresh = { libraryVm.refresh(true) },
-                            onPlaySong = { s, q -> playbackController.play(s, q) },
-                            onOpenItem = ::openYtItem,
-                            onSongMenuButton = { s, r -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), anchorRect = r) },
-                            onSongMenuLongPress = { s, pt -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), tapPosition = pt) },
-                            onOpenSettings = { push(RedesignRoute.Settings) },
-                            onOpenAccount = { activeSheet = RedesignSheet.Account },
-                        )
-                        RedesignRoute.Search -> RedesignSearchScreen(
-                            searchState = searchState,
-                            currentSongId = playbackState.currentSong?.id,
-                            onPickHistory = { searchVm.shared.searchFromHistory(it) },
-                            onPlaySong = { s, q -> playbackController.play(s, q) },
-                            onOpenItem = ::openYtItem,
-                            onSongMenuButton = { s, r -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), anchorRect = r) },
-                            onSongMenuLongPress = { s, pt -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), tapPosition = pt) },
-                        )
-                        is RedesignRoute.Album -> RedesignCollectionScreen(
-                            id = route.id, isAlbum = true, title = route.title, subtitle = route.subtitle, thumbnail = route.thumbnail,
-                            currentSongId = playbackState.currentSong?.id,
-                            onPlaySongs = { list, idx -> playbackController.playQueue(list, idx, route.title) },
-                            onShuffleSongs = { list -> playbackController.shuffleQueue(list, route.title) },
-                            onSongMenuButton = { s, r -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), anchorRect = r) },
-                            onSongMenuLongPress = { s, pt -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), tapPosition = pt) },
-                        )
-                        is RedesignRoute.Playlist -> RedesignCollectionScreen(
-                            id = route.id, isAlbum = false, title = route.title, subtitle = "Playlist", thumbnail = route.thumbnail,
-                            currentSongId = playbackState.currentSong?.id,
-                            onPlaySongs = { list, idx -> playbackController.playQueue(list, idx, route.title) },
-                            onShuffleSongs = { list -> playbackController.shuffleQueue(list, route.title) },
-                            onSongMenuButton = { s, r -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), anchorRect = r) },
-                            onSongMenuLongPress = { s, pt -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), tapPosition = pt) },
-                        )
-                        is RedesignRoute.Artist -> RedesignArtistScreen(
-                            id = route.id, name = route.name, thumbnail = route.thumbnail,
-                            currentSongId = playbackState.currentSong?.id,
-                            onPlaySongs = { list, idx -> playbackController.playQueue(list, idx, route.name) },
-                            onOpenItem = ::openYtItem,
-                            onSongMenuButton = { s, r -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), anchorRect = r) },
-                            onSongMenuLongPress = { s, pt -> contextMenu = RedesignContextMenuRequest(s.title, songMenuEntries(s), tapPosition = pt) },
-                        )
-                        RedesignRoute.Player -> RedesignPlayerScreen(
-                            playbackState = playbackState,
-                            onCollapseClick = { collapsePlayerToMini(0f) },
-                            onDragProgress = { p -> isLiveDragging = p > 0.002f; backProgress = p },
-                            onDragEnd = { shouldCommit ->
-                                if (shouldCommit) collapsePlayerToMini(backProgress)
-                                else scope.launch {
-                                    playerExpandAnim.snapTo(backProgress)
-                                    playerExpandAnim.animateTo(0f, tween(220, easing = RedesignMotion.EmphasizedDecelerate)) { backProgress = value }
-                                    backProgress = 0f; isLiveDragging = false
-                                }
-                            },
-                            onSeekMs = { playbackController.seekTo(it) },
-                            onToggleLike = { SongLikeState.toggleLike(it) },
-                            onOpenLyrics = { push(RedesignRoute.Lyrics) },
-                            onOpenCast = { activeSheet = RedesignSheet.Cast },
-                            onOpenQueue = { activeSheet = RedesignSheet.Queue },
-                            onOpenMenu = { rect ->
-                                val s = playbackState.currentSong ?: return@RedesignPlayerScreen
-                                contextMenu = RedesignContextMenuRequest(
-                                    title = s.title,
-                                    anchorRect = rect,
-                                    entries = listOf(
-                                        RedesignContextMenuEntry("Start radio") { playbackController.startRadio(s); showToast("Starting radio...") },
-                                        RedesignContextMenuEntry(
-                                            label = "Playback speed",
-                                            subItems = listOf(
-                                                "0.85x Slower" to { playbackController.setPlaybackSpeed(0.85f); showToast("Speed 0.85x") },
-                                                "1.0x Normal" to { playbackController.setPlaybackSpeed(1.0f); showToast("Speed 1.0x") },
-                                                "1.25x Faster" to { playbackController.setPlaybackSpeed(1.25f); showToast("Speed 1.25x") },
-                                            ),
-                                        ),
-                                        RedesignContextMenuEntry("Classic Metrolist UI") { onSwitchToClassicUi() },
-                                    ),
-                                )
-                            },
-                        )
-                        RedesignRoute.Lyrics -> RedesignLyricsScreen(
-                            playbackState = playbackState,
-                            lyrics = playerUiState.lyrics,
-                            onBack = ::pop,
-                            onSeekMs = { playbackController.seekTo(it) },
-                        )
-                        RedesignRoute.Settings, is RedesignRoute.SettingsSub -> RedesignSettingsScreen(
-                            darkOverride = darkOverride,
-                            dynamicColor = dynamicColor,
-                            onToggleDark = { darkOverride = it },
-                            onToggleDynamicColor = { dynamicColor = it },
-                            onSwitchToClassicUi = onSwitchToClassicUi,
-                            onToast = ::showToast,
-                        )
-                    }
-                }
+    CompositionLocalProvider(
+        LocalPlayerConnection provides playerConnection,
+        LocalMiniPlayerBottomInset provides 120.dp,
+    ) {
+        SyncotubeRedesignTheme(darkTheme = isDarkTheme, dynamicColor = dynamicColor) {
+            RedesignSystemBarsEffect(darkContentScreen = isDarkContentRoute)
 
-                // Layer 1: Live underneath destination
-                if (activeDrag && previousRoute != null) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().zIndex(1f).graphicsLayer {
-                            if (isPlayer) {
-                                val sc = 0.95f + eased * 0.05f
-                                scaleX = sc; scaleY = sc; alpha = 0.72f + eased * 0.28f
-                            } else {
-                                translationX = -(1f - eased) * 16.dp.toPx()
-                                val sc = 0.94f + eased * 0.06f
-                                scaleX = sc; scaleY = sc; alpha = 0.72f + eased * 0.28f
+            @Composable
+            fun RenderRoute(route: RedesignRoute) {
+                when (route) {
+                    RedesignRoute.Home -> RedesignHomeScreen(
+                        homeState = homeState,
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onScrollChanged = { scrolledDown = it },
+                        onToggleChip = { homeVm.shared.toggleChip(it) },
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onOpenItem = { item ->
+                            when (item) {
+                                is AlbumItem -> push(RedesignRoute.Album(item.id, item.title, item.artists.joinToString(", ") { it.name }, item.thumbnail))
+                                is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.author?.name.orEmpty(), item.thumbnail))
+                                is ArtistItem -> push(RedesignRoute.Artist(item.id, item.title, item.thumbnail))
+                                is SongItem -> playbackController.play(item, listOf(item))
                             }
                         },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                        onOpenHistory = { push(RedesignRoute.History) },
+                        onOpenDownloads = { push(RedesignRoute.Downloads) },
+                        onOpenSettings = { push(RedesignRoute.Settings) },
+                        onOpenAccount = { activeSheet = RedesignSheet.Account },
+                    )
+                    RedesignRoute.Library -> RedesignLibraryScreen(
+                        libraryState = libraryState,
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onScrollChanged = { scrolledDown = it },
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onOpenItem = { item ->
+                            if (item is SongItem) playbackController.play(item, listOf(item))
+                        },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                        onOpenHistory = { push(RedesignRoute.History) },
+                        onOpenDownloads = { push(RedesignRoute.Downloads) },
+                        onOpenSettings = { push(RedesignRoute.Settings) },
+                        onOpenAccount = { activeSheet = RedesignSheet.Account },
+                    )
+                    RedesignRoute.Search -> RedesignSearchScreen(
+                        searchState = searchState,
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onPickHistory = { searchVm.shared.searchFromHistory(it) },
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onOpenItem = { item -> if (item is SongItem) playbackController.play(item, listOf(item)) },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    )
+                    RedesignRoute.History -> RedesignHistoryScreen(
+                        historyState = historyState,
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    )
+                    RedesignRoute.Downloads -> RedesignDownloadsScreen(
+                        libraryState = libraryState,
+                        cachedSongIds = cachedSongIds,
+                        currentSongId = playbackState.currentSong?.id,
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    )
+                    is RedesignRoute.Album -> RedesignSimpleDetailScreen(
+                        title = route.title,
+                        subtitle = route.subtitle,
+                        artworkUrl = route.artworkUrl,
+                        songs = libraryState.items.filterIsInstance<SongItem>().take(15),
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    )
+                    is RedesignRoute.Playlist -> RedesignSimpleDetailScreen(
+                        title = route.title,
+                        subtitle = route.subtitle,
+                        artworkUrl = route.artworkUrl,
+                        songs = libraryState.items.filterIsInstance<SongItem>().take(15),
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    )
+                    is RedesignRoute.Artist -> RedesignSimpleDetailScreen(
+                        title = route.name,
+                        subtitle = "Artist",
+                        artworkUrl = route.artworkUrl,
+                        songs = libraryState.items.filterIsInstance<SongItem>().filter { s -> s.artists.any { it.name.equals(route.name, true) } },
+                        currentSongId = playbackState.currentSong?.id,
+                        cachedSongIds = cachedSongIds,
+                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
+                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    )
+                    RedesignRoute.Player -> RedesignPlayerScreen(
+                        playbackState = playbackState,
+                        isLiked = playbackState.currentSong?.let { SongLikeState.isLiked(it.id) } == true,
+                        ambientColor = playerAmbient,
+                        onCollapse = ::pop,
+                        onToggleLike = {
+                            playbackState.currentSong?.let { song ->
+                                scope.launch { SongLikeState.toggleLike(song) }
+                            }
+                        },
+                        onSeek = { playbackController.seekTo(it) },
+                        onOpenLyrics = { push(RedesignRoute.Lyrics) },
+                        onOpenQueue = { activeSheet = RedesignSheet.Queue },
+                        onCastClick = { showToast("Cast & Device Connect in Settings → Connected devices") },
+                        onMoreClick = { rect ->
+                            playbackState.currentSong?.let { song ->
+                                openSongContextMenu(song, rect, forceDark = true)
+                            }
+                        },
+                    )
+                    RedesignRoute.Lyrics -> RedesignLyricsScreen(
+                        playbackState = playbackState,
+                        lyricsText = playerUiState.lyrics,
+                        ambientColor = playerAmbient,
+                        onBack = ::pop,
+                    )
+                    RedesignRoute.Settings -> RedesignSettingsRootScreen(
+                        onOpenLogin = { push(RedesignRoute.Login) },
+                        onOpenNativeSettings = { pageId, title -> push(RedesignRoute.NativeSettings(pageId, title)) },
+                    )
+                    is RedesignRoute.NativeSettings -> SettingsScreen(
+                        onNavigateBack = ::pop,
+                        onNavigateToDownloads = { push(RedesignRoute.Downloads) },
+                        onNavigateToArtist = { artistId -> push(RedesignRoute.Artist(artistId, "Artist", null)) },
+                        initialPage = route.initialPage,
+                    )
+                    RedesignRoute.Login -> LoginScreen(
+                        onNavigateBack = ::pop,
+                        onNavigateToTokenLogin = { showToast("Use Web login above") },
+                    )
+                }
+            }
+
+            Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                val p = backProgress.coerceIn(0f, 1f)
+                val eased = 1f - (1f - p).pow(1.45f)
+
+                // Live Underlay during 1:1 Predictive Back OR smooth Mini-Player -> Player expand
+                if (previousRoute != null && (p > 0.002f || (currentRoute == RedesignRoute.Player && playerExpand.value < 0.995f))) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (p > 0.002f) {
+                                    translationX = -backEdgeDir * (1f - eased) * 16.dp.toPx()
+                                    val sc = 0.94f + eased * 0.06f
+                                    scaleX = sc
+                                    scaleY = sc
+                                    alpha = 0.72f + eased * 0.28f
+                                } else {
+                                    val sc = 1f - playerExpand.value * 0.04f
+                                    scaleX = sc
+                                    scaleY = sc
+                                    alpha = 1f - playerExpand.value * 0.35f
+                                }
+                            },
                     ) {
-                        renderRoute(previousRoute)
+                        RenderRoute(previousRoute)
                     }
                 }
 
-                // Layer 2: Active foreground screen (strictly beneath constant bottom dock!)
+                // Foreground Screen with smooth, glitch-free transitions
+                val expand = playerExpand.value
+                val isExpandingPlayer = currentRoute == RedesignRoute.Player && expand < 0.995f && p <= 0.002f
+                val fgCorner = when {
+                    p > 0.002f -> (eased * 30f).coerceAtMost(28f).dp
+                    isExpandingPlayer -> ((1f - expand) * 28f).dp
+                    else -> 0.dp
+                }
+
                 Box(
-                    modifier = Modifier.fillMaxSize().zIndex(5f).graphicsLayer {
-                        if (activeDrag && isPlayer) {
-                            clip = true
-                            shape = LivePlayerToMiniClipShape(backProgress)
-                        } else if (activeDrag) {
-                            translationX = eased * 26.dp.toPx()
-                            val sc = 1f - eased * 0.11f
-                            scaleX = sc; scaleY = sc
-                            clip = true
-                            shape = RoundedCornerShape((eased * 32f).coerceAtMost(28f).dp)
-                            alpha = if (backProgress < 0.62f) 1f - backProgress * 0.12f else max(0f, 1f - (backProgress - 0.52f) * 2.1f)
-                        }
-                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            if (p > 0.002f) {
+                                translationX = backEdgeDir * eased * 26.dp.toPx()
+                                val sc = 1f - eased * 0.11f
+                                scaleX = sc
+                                scaleY = sc
+                                // Continuous C1 opacity (zero jump at 62%)
+                                alpha = (1f - p.pow(1.8f) * 0.92f).coerceIn(0.08f, 1f)
+                            } else if (isExpandingPlayer) {
+                                translationY = (1f - expand) * size.height * 0.18f
+                                val sc = 0.94f + expand * 0.06f
+                                scaleX = sc
+                                scaleY = sc
+                                alpha = (0.35f + expand * 0.65f).coerceIn(0f, 1f)
+                            }
+                            shape = RoundedCornerShape(fgCorner)
+                            clip = fgCorner > 0.dp
+                        },
                 ) {
                     AnimatedContent(
                         targetState = currentRoute,
                         transitionSpec = {
-                            if (lastCommitWasPredictive) {
-                                lastCommitWasPredictive = false
-                                EnterTransition.None togetherWith ExitTransition.None
-                            } else if (targetState == RedesignRoute.Home || targetState == RedesignRoute.Library) {
-                                (fadeIn(tween(190)) + scaleIn(tween(210, easing = RedesignMotion.EmphasizedDecelerate), initialScale = 0.985f)) togetherWith fadeOut(tween(140))
+                            if (isLiveDragging || lastCommitWasPredictive || targetState == RedesignRoute.Player) {
+                                fadeIn(RedesignMotion.effectsTween(1)) togetherWith fadeOut(RedesignMotion.effectsTween(1))
                             } else {
-                                (slideInHorizontally(tween(300, easing = RedesignMotion.EmphasizedDecelerate)) { it / 6 } + fadeIn(tween(220))) togetherWith
-                                    (slideOutHorizontally(tween(300, easing = RedesignMotion.EmphasizedDecelerate)) { -it / 10 } + fadeOut(tween(180)))
+                                (fadeIn(RedesignMotion.effectsTween(170)) + scaleIn(initialScale = 0.985f, animationSpec = RedesignMotion.spatialSpring())) togetherWith
+                                    fadeOut(RedesignMotion.effectsTween(120))
                             }
                         },
-                        label = "redesignRouteTransition",
-                    ) { route ->
-                        renderRoute(route)
+                        label = "routeTransition",
+                    ) { target ->
+                        RenderRoute(target)
                     }
                 }
 
-                val showChrome = !isPlayer && currentRoute != RedesignRoute.Lyrics
-                if (showChrome && !activeDrag) {
-                    BottomFeatherScrim(modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f))
-                }
-
-                val activeSong = playbackState.currentSong
-                val showMini = activeSong != null && showChrome && !activeDrag &&
-                    currentRoute != RedesignRoute.Search && currentRoute != RedesignRoute.Settings && currentRoute !is RedesignRoute.SettingsSub
-                if (showMini && activeSong != null) {
-                    val dur = playbackState.durationMs.coerceAtLeast(1L)
-                    FloatingMiniPlayer(
-                        song = activeSong,
-                        isPlaying = playbackState.isPlaying,
-                        progress = (playbackState.positionMs.toFloat() / dur).coerceIn(0f, 1f),
-                        onExpand = ::expandPlayerFromMini,
-                        onTogglePlay = playbackController::togglePlayPause,
-                        onNext = playbackController::skipToNext,
-                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp).zIndex(15f),
-                    )
-                }
-
-                // Layer 3 (TOP): Constant Zero-Sum 3-Capsule Morphing Bottom Dock
+                // Persistent Unified Morphing Dock + Mini-Player Shell
                 RedesignMorphingDock(
                     currentRoute = currentRoute,
                     previousRoute = previousRoute,
@@ -433,52 +489,82 @@ fun SyncotubeRedesignApp(
                     isPlaying = playbackState.isPlaying,
                     scrolledDown = scrolledDown,
                     searchQuery = searchState.query,
-                    morphProgress = if (activeDrag) backProgress else 0f,
-                    isLiveDragging = activeDrag,
-                    onSelectRoot = ::selectRoot,
+                    morphProgress = p,
+                    isLiveDragging = isLiveDragging,
+                    onSelectRoot = { push(it) },
                     onOpenSearch = { push(RedesignRoute.Search) },
                     onSearchChange = { searchVm.shared.searchQuery(it) },
                     onSearchSubmit = { searchVm.shared.search(recordSearchHistory = true) },
-                    onBack = { if (currentRoute == RedesignRoute.Player) collapsePlayerToMini(0f) else pop() },
-                    onTogglePlay = playbackController::togglePlayPause,
-                    onSkipPrev = playbackController::skipToPrevious,
-                    onSkipNext = playbackController::skipToNext,
+                    onBack = ::pop,
+                    onTogglePlay = { playbackController.togglePlayPause() },
+                    onSkipPrev = { playbackController.skipToPrevious() },
+                    onSkipNext = { playbackController.skipToNext() },
                     onSubOverflow = { rect ->
-                        contextMenu = RedesignContextMenuRequest(
-                            title = "Options",
-                            anchorRect = rect,
-                            entries = listOf(
-                                RedesignContextMenuEntry("Cast device") { activeSheet = RedesignSheet.Cast },
-                                RedesignContextMenuEntry("Settings") { push(RedesignRoute.Settings) },
-                                RedesignContextMenuEntry("Classic Metrolist UI") { onSwitchToClassicUi() },
-                            ),
+                        playbackState.currentSong?.let { song ->
+                            openSongContextMenu(song, rect, forceDark = false)
+                        }
+                    },
+                    hasActiveTrack = playbackState.currentSong != null,
+                    miniPlayer = {
+                        FloatingMiniPlayer(
+                            playbackState = playbackState,
+                            onOpenPlayer = { push(RedesignRoute.Player) },
+                            onTogglePlay = { playbackController.togglePlayPause() },
+                            onSkipNext = { playbackController.skipToNext() },
                         )
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(20f),
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
 
-                toastMsg?.let { msg ->
-                    Box(
-                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 152.dp).zIndex(25f)
-                            .clip(CircleShape).background(MaterialTheme.colorScheme.onSurface).padding(horizontal = 16.dp, vertical = 9.dp),
+                // Theme-Matched Context Menu
+                RedesignContextMenuOverlay(
+                    request = contextMenu,
+                    onDismiss = { contextMenu = null },
+                )
+
+                // Queue & Account Sheets
+                if (activeSheet == RedesignSheet.Queue) {
+                    RedesignQueueSheet(
+                        queue = playbackState.queue,
+                        currentSongId = playbackState.currentSong?.id,
+                        onPlaySong = { song -> playbackController.play(song, listOf(song)) },
+                        onDismiss = { activeSheet = RedesignSheet.None },
+                    )
+                } else if (activeSheet == RedesignSheet.Account) {
+                    RedesignAccountSheet(
+                        accountName = Settings.shared.accountName,
+                        accountEmail = Settings.shared.accountEmail,
+                        accountThumbnail = Settings.shared.accountThumbnail,
+                        downloadedCount = downloadedCount,
+                        onOpenLogin = { push(RedesignRoute.Login) },
+                        onOpenHistory = { push(RedesignRoute.History) },
+                        onOpenDownloads = { push(RedesignRoute.Downloads) },
+                        onOpenSettings = { push(RedesignRoute.Settings) },
+                        onDismiss = { activeSheet = RedesignSheet.None },
+                    )
+                }
+
+                // Floating Toast Pill
+                AnimatedVisibility(
+                    visible = toastMsg != null,
+                    enter = fadeIn(RedesignMotion.effectsTween(140)) + slideInVertically { -it / 2 },
+                    exit = fadeOut(RedesignMotion.effectsTween(120)) + slideOutVertically { -it / 2 },
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF141518),
+                        shadowElevation = 10.dp,
                     ) {
-                        Text(msg, color = MaterialTheme.colorScheme.background, fontSize = 12.5.sp)
+                        Text(
+                            text = toastMsg.orEmpty(),
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        )
                     }
                 }
-
-                Box(Modifier.fillMaxSize().zIndex(30f)) {
-                    RedesignContextMenuOverlay(request = contextMenu, onDismiss = { contextMenu = null })
-                }
-
-                RedesignModalSheets(
-                    sheet = activeSheet,
-                    playbackState = playbackState,
-                    onDismiss = { activeSheet = RedesignSheet.None },
-                    onOpenSettings = { push(RedesignRoute.Settings) },
-                    onSwitchToClassicUi = onSwitchToClassicUi,
-                    onPlayQueueIndex = playbackController::playQueueIndex,
-                    onToast = ::showToast,
-                )
             }
         }
     }
