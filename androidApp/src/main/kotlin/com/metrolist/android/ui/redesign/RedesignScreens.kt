@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
@@ -101,7 +102,6 @@ import com.metrolist.android.playback.DownloadRequest
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.viewmodels.HistoryUiState
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.ArtistItem
@@ -142,109 +142,99 @@ fun FloatingMiniPlayer(
     onOpenPlayer: () -> Unit,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val song = playbackState.currentSong ?: return
     val chrome = LocalSyncotubeChrome.current
-    val progress = if (playbackState.durationMs > 0L) {
-        (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else 0f
-    val playRadius by animateDpAsState(
-        targetValue = if (playbackState.isPlaying) 12.dp else 21.dp,
-        animationSpec = RedesignMotion.spatialSpring(),
-        label = "miniPlayRadius",
-    )
+    val progress = (playbackState.positionMs.toFloat() / playbackState.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = chrome.miniSurface,
-        shadowElevation = 3.dp,
-        modifier = Modifier
+        contentColor = chrome.miniOnSurface,
+        shadowElevation = 4.dp,
+        modifier = modifier
             .fillMaxWidth()
-            .height(58.dp)
-            .elasticPress(0.978f)
+            .height(72.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .elasticPress(0.985f)
             .clickable(onClick = onOpenPlayer),
     ) {
         Box(Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 8.dp, end = 4.dp),
+                    .padding(start = 10.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AsyncImage(
                     model = song.thumbnail,
-                    contentDescription = null,
+                    contentDescription = song.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)),
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
                 )
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
+                    MechanicalText(
                         text = song.title,
                         color = chrome.miniOnSurface,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
+                        digits = false,
+                        centered = false,
                     )
                     Text(
                         text = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown artist" },
                         color = chrome.miniOnSurfaceMuted,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .elasticPress(0.90f)
-                        .clickable(onClick = onTogglePlay),
-                    contentAlignment = Alignment.Center,
+                Spacer(Modifier.width(10.dp))
+                IconButton(
+                    onClick = onTogglePlay,
+                    modifier = Modifier.size(48.dp).elasticPress(0.968f),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(playRadius))
-                            .background(MaterialTheme.colorScheme.primary),
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = if (playbackState.isPlaying) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
                             contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(21.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .elasticPress(0.90f)
-                        .clickable(onClick = onSkipNext),
-                    contentAlignment = Alignment.Center,
+                IconButton(
+                    onClick = onSkipNext,
+                    modifier = Modifier.size(48.dp).elasticPress(0.968f),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Filled.SkipNext,
                         contentDescription = "Next",
                         tint = chrome.miniOnSurface,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
+            // Thin 2dp progress track along bottom edge
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(chrome.divider),
+                    .height(2.dp)
+                    .background(chrome.miniOnSurface.copy(alpha = 0.10f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress)
-                        .height(2.5.dp)
+                        .height(2.dp)
                         .background(MaterialTheme.colorScheme.primary),
                 )
             }
@@ -474,7 +464,7 @@ private val RecommendedSectionKeywords = listOf(
     "quick picks", "recommended", "listen again", "mixed for you", "start radio", "forgotten favorites",
 )
 
-internal fun selectRecommendedSongs(sections: List<HomeSection>): List<SongItem> {
+internal fun selectRecommendedSongs(sections: List<HomeViewModel.HomeSection>): List<SongItem> {
     val preferred = sections.firstOrNull { section ->
         section.items.any { it is SongItem } &&
             RecommendedSectionKeywords.any { kw -> section.title.contains(kw, ignoreCase = true) }
@@ -1163,7 +1153,7 @@ fun RedesignPlayerScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(26.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+                            Modifier.blur(26.dp, edgeTreatment = BlurredEdgeTreatment.Clamp)
                         } else Modifier
                     ),
             )
@@ -1208,7 +1198,28 @@ fun RedesignPlayerScreen(
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            // Recognizable 300x300dp Foreground Artwork anchored over the ambient backdrop (Section 5)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 36.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.White.copy(alpha = 0.08f),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f),
+                ) {
+                    AsyncImage(
+                        model = song?.thumbnail,
+                        contentDescription = song?.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
 
             // Track Info + Scrubber + Central Transport + Secondary Row
             Column(
@@ -1221,22 +1232,20 @@ fun RedesignPlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f).clickable(enabled = song?.album?.id != null, onClick = onOpenAlbum)) {
-                        Text(
+                        MechanicalText(
                             text = song?.title ?: "Nothing playing",
                             color = Color.White,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 27.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp),
+                            digits = false,
+                            centered = false,
                         )
                         Spacer(Modifier.height(2.dp))
-                        Text(
+                        MechanicalText(
                             text = song?.artists?.joinToString(", ") { it.name }.orEmpty().ifBlank { "Select a track" },
                             color = Color.White.copy(alpha = 0.78f),
-                            fontSize = 16.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 24.sp),
+                            digits = false,
+                            centered = false,
                         )
                     }
                     FilledTonalIconButton(
@@ -1296,12 +1305,16 @@ fun RedesignPlayerScreen(
                         MechanicalText(
                             text = formatMs(currentPos),
                             color = Color.White.copy(alpha = 0.80f),
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp),
+                            digits = true,
+                            minWidth = 44.dp,
                         )
                         MechanicalText(
                             text = "-${formatMs((durationMs - currentPos).coerceAtLeast(0L))}",
                             color = Color.White.copy(alpha = 0.80f),
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp),
+                            digits = true,
+                            minWidth = 44.dp,
                         )
                     }
                 }
@@ -1401,11 +1414,16 @@ fun RedesignLyricsScreen(
     val listState = rememberLazyListState()
     var manualScrollPaused by remember { mutableStateOf(false) }
     var moreBounds by remember { mutableStateOf(Rect.Zero) }
-    val isUserScrolling = listState.isScrollInProgress
-    LaunchedEffect(isUserScrolling) {
-        if (isUserScrolling) {
-            manualScrollPaused = true
-        } else if (manualScrollPaused) {
+    // Only deliberate user DragInteraction pauses auto-follow; programmatic animateScrollToItem never does
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) {
+                manualScrollPaused = true
+            }
+        }
+    }
+    LaunchedEffect(manualScrollPaused) {
+        if (manualScrollPaused) {
             delay(4000L)
             manualScrollPaused = false
         }
@@ -1427,7 +1445,7 @@ fun RedesignLyricsScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+                            Modifier.blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Clamp)
                         } else Modifier
                     ),
             )
@@ -1591,12 +1609,25 @@ private data class SettingsCategoryItem(
  * Clean, user-facing Settings root screen (ZERO "Classic UI" button, ZERO dev copy, 2-line subtitles).
  * Tapping any category opens the real native 35-page SettingsScreen directly at that SettingsPageId!
  */
+internal fun filterSettingsGroups(
+    groups: List<Pair<String, List<Pair<String, String>>>>,
+    query: String,
+): List<Pair<String, List<Pair<String, String>>>> {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return groups
+    return groups.mapNotNull { (heading, items) ->
+        val matched = items.filter { (t, s) -> t.lowercase().contains(q) || s.lowercase().contains(q) }
+        if (matched.isNotEmpty()) heading to matched else null
+    }
+}
+
 @Composable
 fun RedesignSettingsRootScreen(
+    searchQuery: String = "",
     onOpenLogin: () -> Unit,
     onOpenNativeSettings: (SettingsPageId, String) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    val query = searchQuery
     val allGroups = remember {
         listOf(
             "Experience" to listOf(
@@ -1637,40 +1668,16 @@ fun RedesignSettingsRootScreen(
         contentPadding = PaddingValues(top = 12.dp, bottom = 136.dp, start = 16.dp, end = 16.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
-        item(key = "search") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(MetrolistIcons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    decorationBox = { inner ->
-                        if (query.isEmpty()) Text("Search settings", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                        inner()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                if (query.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { query = "" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(MetrolistIcons.Filled.Close, contentDescription = "Clear settings search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
+        item(key = "settings_heading") {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Settings",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 44.sp,
+                modifier = Modifier.padding(bottom = 20.dp),
+            )
         }
 
         item(key = "account") {

@@ -127,6 +127,8 @@ fun SyncotubeRedesignApp(
     var activeSheet by remember { mutableStateOf(RedesignSheet.None) }
     var contextMenu by remember { mutableStateOf<RedesignContextMenuRequest?>(null) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
+    var settingsQuery by remember { mutableStateOf("") }
+    var settingsSearchActive by remember { mutableStateOf(false) }
 
     var backProgress by remember { mutableFloatStateOf(0f) }
     var backEdgeDir by remember { mutableIntStateOf(1) }
@@ -310,19 +312,40 @@ fun SyncotubeRedesignApp(
             activeSheet = RedesignSheet.None
             return@PredictiveBackHandler
         }
+        if (settingsSearchActive) {
+            settingsQuery = ""
+            settingsSearchActive = false
+            return@PredictiveBackHandler
+        }
+        val isPlayerBack = currentRoute == RedesignRoute.Player
         try {
             isLiveDragging = true
             progressFlow.collect { event ->
-                backProgress = event.progress.coerceIn(0f, 1f)
-                backEdgeDir = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                val prog = event.progress.coerceIn(0f, 1f)
+                if (isPlayerBack) {
+                    playerExpand.snapTo((1f - prog).coerceIn(0f, 1f))
+                } else {
+                    backProgress = prog
+                    backEdgeDir = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                }
             }
             isLiveDragging = false
             lastCommitWasPredictive = true
-            backProgress = 0f
-            pop()
+            if (isPlayerBack) {
+                playerExpand.animateTo(0f, RedesignMotion.playerExpandSpring())
+                pop()
+                playerExpand.snapTo(1f)
+            } else {
+                pop()
+                backProgress = 0f
+            }
         } catch (_: CancellationException) {
             isLiveDragging = false
-            backProgress = 0f
+            if (isPlayerBack) {
+                playerExpand.animateTo(1f, RedesignMotion.playerExpandSpring())
+            } else {
+                backProgress = 0f
+            }
         }
     }
 
@@ -496,6 +519,7 @@ fun SyncotubeRedesignApp(
                         onBack = ::pop,
                     )
                     RedesignRoute.Settings -> RedesignSettingsRootScreen(
+                        searchQuery = settingsQuery,
                         onOpenLogin = { push(RedesignRoute.Login) },
                         onOpenNativeSettings = { pageId, title -> push(RedesignRoute.NativeSettings(pageId, title)) },
                     )
@@ -613,26 +637,30 @@ fun SyncotubeRedesignApp(
                 }
 
                 // Persistent Unified Morphing Dock + Mini-Player Shell
+                val effectivePlayerProgress = when (currentRoute) {
+                    RedesignRoute.Player -> playerExpand.value.coerceIn(0f, 1f)
+                    RedesignRoute.Lyrics -> 1f
+                    else -> 0f
+                }
                 RedesignMorphingDock(
                     currentRoute = currentRoute,
-                    previousRoute = previousRoute,
                     rootTab = rootTab,
-                    isPlaying = playbackState.isPlaying,
-                    scrolledDown = scrolledDown,
                     searchQuery = searchState.query,
-                    morphProgress = p,
-                    isLiveDragging = isLiveDragging,
+                    settingsQuery = settingsQuery,
+                    settingsSearchActive = settingsSearchActive,
+                    playerExpandProgress = effectivePlayerProgress,
                     onSelectRoot = { push(it) },
                     onOpenSearch = { push(RedesignRoute.Search) },
                     onSearchChange = { searchVm.shared.searchQuery(it) },
                     onSearchSubmit = { searchVm.shared.search(recordSearchHistory = true) },
-                    onBack = ::pop,
-                    onTogglePlay = { playbackController.togglePlayPause() },
-                    onSkipPrev = { playbackController.skipToPrevious() },
-                    onSkipNext = { playbackController.skipToNext() },
-                    onSubOverflow = { rect ->
-                        playbackState.currentSong?.let { song ->
-                            openSongContextMenu(song, rect, forceDark = false)
+                    onToggleSettingsSearch = { settingsSearchActive = it },
+                    onSettingsQueryChange = { settingsQuery = it },
+                    onBack = {
+                        if (settingsSearchActive) {
+                            settingsQuery = ""
+                            settingsSearchActive = false
+                        } else {
+                            pop()
                         }
                     },
                     hasActiveTrack = playbackState.currentSong != null,

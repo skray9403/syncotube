@@ -20,6 +20,25 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import kotlin.math.min
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
@@ -202,10 +221,10 @@ fun Modifier.elasticPress(pressedScale: Float = 0.968f): Modifier = composed {
 }
 
 fun segmentedCardShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> RoundedCornerShape(22.dp)
-    index == 0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-    index == count - 1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
-    else -> RoundedCornerShape(4.dp)
+    count <= 1 -> RoundedCornerShape(24.dp)
+    index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+    index == count - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+    else -> RoundedCornerShape(6.dp)
 }
 
 private val LightNeutralFallback = lightColorScheme(
@@ -341,10 +360,29 @@ internal fun mechanicalSlotKeys(text: String): List<Pair<Int, Char>> {
     return text.mapIndexed { idx, ch -> (len - 1 - idx) to ch }
 }
 
+internal fun mechanicalCells(text: String): List<String> {
+    val it = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(text) }
+    return buildList {
+        var start = it.first()
+        var end = it.next()
+        while (end != BreakIterator.DONE) {
+            add(text.substring(start, end))
+            start = end
+            end = it.next()
+        }
+    }
+}
+
+internal fun mechanicalStagger(index: Int): Int = (index * 18).coerceAtMost(72)
+
+private data class MechanicalGlyph(val text: String, val index: Int, val glyph: String)
+
 /**
- * Selective rolling-digit counter for changing numeric telemetry (Player timestamps, download %).
- * Uses right-aligned Compose key(slotKey) slots + tabular numerals (tnum) + reserved min width so
- * length changes (e.g. 9:59 -> 10:00) keep units/tens slots anchored with zero width jitter.
+ * Ported from expressive-clock-for-reference- MechanicalText.kt:
+ * - Grapheme-aware character segmentation via BreakIterator
+ * - Per-character 18ms stagger (capped at 72ms), spring(1f, 420f) enter, 180ms FastOutSlowIn exit, 230ms tilt
+ * - Paragraph kerning preservation via TextMeasurer + clipRect for ordinary text, tabular digits for numbers
+ * - Fixed viewport height so title/artist/timestamp transitions never shift surrounding controls
  */
 @Composable
 fun MechanicalText(
@@ -352,45 +390,148 @@ fun MechanicalText(
     color: Color,
     style: TextStyle,
     modifier: Modifier = Modifier,
-    minWidth: Dp = 44.dp,
+    digits: Boolean = false,
+    centered: Boolean = false,
+    minWidth: Dp = 0.dp,
 ) {
     val reduceMotion = rememberReduceMotion()
-    val tabularStyle = remember(style) { style.copy(fontFeatureSettings = "tnum") }
-    val slots = remember(text) { mechanicalSlotKeys(text) }
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val resolvedStyle = remember(style, digits) {
+        if (digits) style.copy(fontFeatureSettings = "tnum") else style
+    }
+    val cells = remember(text) { mechanicalCells(text) }
+    var previousText by remember { mutableStateOf(text) }
+    var retainedCount by remember { mutableStateOf(cells.size) }
+    val previousCells = remember(previousText) { mechanicalCells(previousText) }
+    val changed = remember(text, previousText) {
+        cells.indices.filter { cells[it] != previousCells.getOrNull(it) }
+    }
+    SideEffect {
+        previousText = text
+        retainedCount = maxOf(retainedCount, cells.size)
+    }
 
-    Row(
+    val viewportHeight = with(density) {
+        val lh = if (resolvedStyle.lineHeight.value.isFinite()) resolvedStyle.lineHeight else resolvedStyle.fontSize * 1.3f
+        lh.toDp()
+    }
+
+    BoxWithConstraints(
         modifier = modifier
-            .widthIn(min = minWidth)
-            .clipToBounds()
+            .then(if (minWidth > 0.dp) Modifier.widthIn(min = minWidth) else Modifier)
+            .height(viewportHeight)
             .clearAndSetSemantics { contentDescription = text },
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        slots.forEach { (slotKey, ch) ->
-            key(slotKey) {
-                if (reduceMotion || !ch.isDigit()) {
-                    Text(
-                        text = ch.toString(),
-                        color = color,
-                        style = tabularStyle,
-                        maxLines = 1,
-                    )
-                } else {
-                    AnimatedContent(
-                        targetState = ch,
-                        transitionSpec = {
-                            (slideInVertically(RedesignMotion.effectsTween(180)) { it } +
-                                fadeIn(RedesignMotion.effectsTween(150))) togetherWith
-                                (slideOutVertically(RedesignMotion.effectsTween(160)) { -it } +
-                                    fadeOut(RedesignMotion.effectsTween(120)))
-                        },
-                        label = "mechSlot_$slotKey",
-                    ) { digit ->
-                        Text(
-                            text = digit.toString(),
-                            color = color,
-                            style = tabularStyle,
-                            maxLines = 1,
-                        )
+        val rawWidth = measurer.measure(text.ifEmpty { " " }, resolvedStyle).size.width.toFloat()
+        val availPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val fit = minOf(1f, availPx / rawWidth.coerceAtLeast(1f))
+        val fitted = resolvedStyle.copy(
+            fontSize = resolvedStyle.fontSize * fit,
+            lineHeight = resolvedStyle.lineHeight * fit,
+        )
+
+        if (reduceMotion || text.isEmpty()) {
+            Text(
+                text = text,
+                style = fitted,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.align(if (centered) Alignment.Center else Alignment.CenterStart),
+            )
+        } else {
+            val digitWidth = (0..9).maxOf { measurer.measure(it.toString(), fitted).size.width }.toFloat()
+            val paragraph = measurer.measure(text, fitted)
+            var offset = 0
+            val widths = cells.map { glyph ->
+                val start = paragraph.getHorizontalPosition(offset, usePrimaryDirection = true)
+                offset += glyph.length
+                val end = paragraph.getHorizontalPosition(offset, usePrimaryDirection = true)
+                if (digits && glyph.firstOrNull()?.isDigit() == true) digitWidth else abs(end - start)
+            }
+            val fullWidth = widths.sum()
+            val measuredCellWidth = maxOf(
+                digitWidth,
+                (cells + previousCells + "W").maxOfOrNull { measurer.measure(it, fitted).size.width.toFloat() } ?: 1f,
+            )
+            var widestCell by remember(fitted) { mutableFloatStateOf(measuredCellWidth) }
+            val cellWidth = maxOf(widestCell, measuredCellWidth)
+            SideEffect { widestCell = cellWidth }
+
+            val startOrigin = if (centered) (availPx - fullWidth) / 2f else 0f
+
+            repeat(maxOf(retainedCount, cells.size)) { index ->
+                val char = cells.getOrElse(index) { " " }
+                val before = widths.take(index).sum()
+                val centre = startOrigin + before + widths.getOrElse(index) { 0f } / 2f
+                val position by animateFloatAsState(
+                    targetValue = centre - cellWidth / 2f,
+                    animationSpec = tween(if (digits) 250 else 420, easing = FastOutSlowInEasing),
+                    label = "reelPos_$index",
+                )
+                var staged by remember {
+                    mutableStateOf(MechanicalGlyph(previousText, index, previousCells.getOrElse(index) { "" }))
+                }
+                LaunchedEffect(text, char) {
+                    val next = MechanicalGlyph(text, index, char)
+                    if (next != staged) {
+                        val rank = if (digits) changed.indexOf(index).coerceAtLeast(0) else index
+                        delay(mechanicalStagger(rank).toLong())
+                        staged = next
+                    }
+                }
+                AnimatedContent(
+                    targetState = staged,
+                    modifier = Modifier
+                        .width(with(density) { cellWidth.toDp() })
+                        .fillMaxHeight()
+                        .graphicsLayer { translationX = position }
+                        .clipToBounds(),
+                    contentAlignment = Alignment.Center,
+                    transitionSpec = {
+                        ((slideInVertically(spring(dampingRatio = 1f, stiffness = 420f)) { it } + fadeIn(tween(100))) togetherWith
+                            (slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(100))))
+                            .using(SizeTransform(clip = true))
+                    },
+                    label = "mechCell_$index",
+                ) { reel ->
+                    val tilt by transition.animateFloat(
+                        transitionSpec = { tween(230) },
+                        label = "reelTilt_$index",
+                    ) { state ->
+                        when (state) {
+                            EnterExitState.PreEnter -> -35f
+                            EnterExitState.Visible -> 0f
+                            EnterExitState.PostExit -> 35f
+                        }
+                    }
+                    val glyphModifier = Modifier.graphicsLayer {
+                        rotationX = tilt
+                        cameraDistance = size.height * 8f
+                        transformOrigin = TransformOrigin.Center
+                    }
+                    if (digits) {
+                        Text(reel.glyph, style = fitted, color = color, maxLines = 1, modifier = glyphModifier)
+                    } else {
+                        val source = remember(reel.text, fitted) { measurer.measure(reel.text.ifEmpty { " " }, fitted) }
+                        val sourceCells = remember(reel.text) { mechanicalCells(reel.text) }
+                        val startOffset = sourceCells.take(reel.index).sumOf { it.length }
+                        val endOffset = startOffset + (sourceCells.getOrNull(reel.index)?.length ?: 0)
+                        val startX = source.getHorizontalPosition(startOffset.coerceAtMost(reel.text.length), true)
+                        val endX = source.getHorizontalPosition(endOffset.coerceAtMost(reel.text.length), true)
+                        val advance = abs(endX - startX)
+                        Canvas(glyphModifier.width(with(density) { cellWidth.toDp() }).height(viewportHeight)) {
+                            if (advance > 0f && reel.text.isNotEmpty()) {
+                                val left = (size.width - advance) / 2f
+                                clipRect(left = left, right = left + advance) {
+                                    drawText(
+                                        textLayoutResult = source,
+                                        color = color,
+                                        topLeft = Offset(left - min(startX, endX), (size.height - source.size.height) / 2f),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
