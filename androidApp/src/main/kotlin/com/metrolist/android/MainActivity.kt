@@ -69,7 +69,6 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.applyContentRegion
-import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
 import com.metrolist.shared.youtube.playback.AndroidTokenProvider
@@ -120,7 +119,6 @@ class MainActivity : ComponentActivity() {
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)
     private var incomingPlaybackSong: Deferred<SongItem>? = null
-    private val isInPipModeState = mutableStateOf(false)
     private val navigationRestoration: NavigationRestorationViewModel by viewModels()
     private lateinit var startupPresentation: StartupPresentation
     private var startupTraceOpen = false
@@ -294,7 +292,6 @@ class MainActivity : ComponentActivity() {
                 LocalStartupPresentation provides startupPresentation,
                 LocalViewConfiguration provides viewConfiguration,
                 LocalMinimumInteractiveComponentSize provides LocalMinimumInteractiveComponentSize.current * touchTargetScale,
-                LocalIsInPipMode provides isInPipModeState.value,
                 LocalDensity provides density,
             ) {
                 val app = application as App

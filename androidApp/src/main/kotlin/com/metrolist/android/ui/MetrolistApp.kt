@@ -268,7 +268,6 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.applyContentRegion
-import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
@@ -1043,13 +1042,12 @@ fun MetrolistApp(
                         }
                     }
 
-                    val isInPipMode = LocalIsInPipMode.current
                     val contentObscured by remember(playerBottomSheetState) {
                         derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded }
                     }
                     val libraryNeeded =
                         currentRoute == Screen.Library || (currentRoute is Screen.Playlist && isHistoryPlaylistId(currentRoute.id))
-                    val libraryActive = libraryNeeded && !contentObscured && !isInPipMode
+                    val libraryActive = libraryNeeded && !contentObscured
                     LifecycleStartEffect(libraryViewModel, libraryActive) {
                         libraryViewModel.setActive(libraryActive)
                         onStopOrDispose { libraryViewModel.setActive(false) }
@@ -1248,7 +1246,7 @@ fun MetrolistApp(
                                 }
                             }
                         CompositionLocalProvider(
-                            LocalContentObscured provides (isInPipMode || contentObscured),
+                            LocalContentObscured provides contentObscured,
                             LocalFloatingNavBar provides useFloatingNavBar,
                             LocalPlayerExpanded provides isPlayerExpanded,
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
@@ -1290,7 +1288,7 @@ fun MetrolistApp(
                                                     CompositingStrategy.Auto
                                                 }
                                             alpha =
-                                                if (isInPipMode || contentObscured) {
+                                                if (contentObscured) {
                                                     0f
                                                 } else {
                                                     1f
@@ -1794,24 +1792,6 @@ fun MetrolistApp(
 
                     BottomSheetMenu(state = menuState)
 
-                    if (isInPipMode) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .zIndex(999f)
-                                    .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
-                                    .background(Color.Black),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AsyncImage(
-                                url = currentSong?.thumbnail,
-                                contentDescription = currentSong?.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
                 }
             }
         }

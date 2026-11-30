@@ -82,7 +82,6 @@ class AndroidPlayerPlatform(
     private val activity: Activity?,
     private val playerConnection: PlayerConnection,
 ) : PlayerPlatform {
-    override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
     override val supportsCasting = true
 
@@ -199,11 +198,6 @@ class AndroidPlayerPlatform(
         }
     }
 
-    override fun enterPictureInPicture(
-        isPlaying: Boolean,
-        hasVideo: Boolean,
-    ) = Unit
-
     @Composable
     override fun MusicVideoSurface(
         modifier: Modifier,
@@ -212,7 +206,6 @@ class AndroidPlayerPlatform(
         showControls: Boolean,
         useSurfaceView: Boolean,
         onFullscreenClick: (() -> Unit)?,
-        onPiPClick: (() -> Unit)?,
     ) = Unit
 
     override fun canvasCacheKey(

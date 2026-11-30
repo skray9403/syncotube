@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.imageLoader
+import com.metrolist.android.playback.DownloadQueueState
+import com.metrolist.android.playback.DownloadRequest
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.viewmodels.HistoryUiState
 import com.metrolist.shared.model.AlbumItem
@@ -933,16 +935,32 @@ fun RedesignHistoryScreen(
 }
 
 @Composable
-fun RedesignDownloadsScreen(
+internal fun RedesignDownloadsScreen(
     libraryState: LibraryViewModel.LibraryUiState,
     cachedSongIds: Set<String>,
+    downloadRequests: List<DownloadRequest> = emptyList(),
     currentSongId: String?,
+    onPauseDownload: (String) -> Unit = {},
+    onResumeDownload: (String) -> Unit = {},
+    onCancelDownload: (SongItem) -> Unit = {},
+    onRetryDownload: (String) -> Unit = {},
     onPlaySong: (SongItem, List<SongItem>) -> Unit,
     onSongMenu: (SongItem, Rect) -> Unit,
 ) {
     val offlineSongs = remember(libraryState.items, cachedSongIds) {
         libraryState.items.filterIsInstance<SongItem>().filter { it.isAvailableOffline(cachedSongIds) }
     }
+    val activeTransfers = remember(downloadRequests) {
+        downloadRequests.filter {
+            it.state == DownloadQueueState.QUEUED ||
+                it.state == DownloadQueueState.RUNNING ||
+                it.state == DownloadQueueState.PAUSED
+        }
+    }
+    val failedTransfers = remember(downloadRequests) {
+        downloadRequests.filter { it.state == DownloadQueueState.FAILED }
+    }
+    val divider = LocalSyncotubeChrome.current.divider
     LazyColumn(
         contentPadding = PaddingValues(top = 12.dp, bottom = 196.dp, start = 16.dp, end = 16.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
@@ -951,13 +969,115 @@ fun RedesignDownloadsScreen(
             Text("${offlineSongs.size} OFFLINE TRACKS", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text("Downloads", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp, modifier = Modifier.padding(bottom = 16.dp))
         }
-        if (offlineSongs.isEmpty()) {
+        if (activeTransfers.isNotEmpty()) {
+            item(key = "active_dl_head") {
+                Text("Active transfers", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            item(key = "active_dl_list") {
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        activeTransfers.forEachIndexed { idx, req ->
+                            if (idx > 0) HorizontalDivider(color = divider, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
+                            val statusText = when (req.state) {
+                                DownloadQueueState.QUEUED -> "Queued"
+                                DownloadQueueState.PAUSED -> "Paused"
+                                DownloadQueueState.RUNNING -> {
+                                    val total = req.totalBytes
+                                    if (total != null && total > 0L) {
+                                        "Downloading ${(req.downloadedBytes * 100L / total).coerceIn(0L, 100L)}%"
+                                    } else {
+                                        "Downloading..."
+                                    }
+                                }
+                                else -> ""
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AsyncImage(
+                                    model = req.song.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(req.song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(statusText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                val isPaused = req.state == DownloadQueueState.PAUSED
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable { if (isPaused) onResumeDownload(req.song.id) else onPauseDownload(req.song.id) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPaused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                                        contentDescription = if (isPaused) "Resume download" else "Pause download",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onCancelDownload(req.song) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(MetrolistIcons.Filled.Close, contentDescription = "Cancel download", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+        if (failedTransfers.isNotEmpty()) {
+            item(key = "failed_dl_head") {
+                Text("Failed downloads", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            item(key = "failed_dl_list") {
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        failedTransfers.forEachIndexed { idx, req ->
+                            if (idx > 0) HorizontalDivider(color = divider, modifier = Modifier.padding(start = 72.dp, end = 16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AsyncImage(
+                                    model = req.song.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(req.song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(req.lastError?.takeIf { it.isNotBlank() } ?: "Download failed", fontSize = 12.sp, color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Box(
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable { onRetryDownload(req.song.id) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(MetrolistIcons.Filled.Refresh, contentDescription = "Retry download", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+        if (offlineSongs.isEmpty() && activeTransfers.isEmpty() && failedTransfers.isEmpty()) {
             item {
                 Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
                     Text("No downloaded tracks yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(18.dp))
                 }
             }
-        } else {
+        } else if (offlineSongs.isNotEmpty()) {
             item {
                 GroupedSongList(offlineSongs, currentSongId, cachedSongIds, onPlaySong, onSongMenu)
             }

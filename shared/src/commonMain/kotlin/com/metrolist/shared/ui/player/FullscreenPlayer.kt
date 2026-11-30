@@ -98,7 +98,6 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.enter_pip
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.pause
@@ -109,7 +108,6 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
@@ -239,7 +237,6 @@ fun FullscreenPlayerContent(
                         showControls = false,
                         useSurfaceView = false,
                         onFullscreenClick = null,
-                        onPiPClick = null,
                     )
                 } else if (currentSong?.displayThumbnail != null) {
                     AsyncImage(
@@ -254,9 +251,7 @@ fun FullscreenPlayerContent(
                         contentScale = ContentScale.Crop,
                     )
                 }
-                val isInPipMode = LocalIsInPipMode.current
-
-                if (!isInPipMode) {
+                if (true) {
                     FullscreenControlsOverlay(
                         currentSong = currentSong,
                         isPlaying = isPlaying,
@@ -546,21 +541,6 @@ private fun FullscreenControlsOverlay(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(bottom = 4.dp),
                         ) {
-                            if (platform.supportsPictureInPicture) {
-                                IconButton(
-                                    onClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = showVideoSurface) },
-                                    modifier = Modifier.size(40.dp, 32.dp),
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Filled.PictureInPicture,
-                                        contentDescription = stringResource(Res.string.enter_pip),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-
                             IconButton(
                                 onClick = onToggleFullscreen,
                                 modifier = Modifier.size(40.dp, 32.dp),

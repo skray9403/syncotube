@@ -114,6 +114,7 @@ fun SyncotubeRedesignApp(
     val libraryState by libraryVm.uiState.collectAsState()
     val historyState by historyVm.uiState.collectAsState()
     val playerUiState by playerVm.uiState.collectAsState()
+    val downloadRequests by downloadManager.requests.collectAsState()
     val cachedSongIds by remember(database) {
         database.dao().cachedAudioIds().map { it.toSet() }.distinctUntilChanged()
     }.collectAsState(initial = emptySet())
@@ -406,7 +407,12 @@ fun SyncotubeRedesignApp(
                     RedesignRoute.Downloads -> RedesignDownloadsScreen(
                         libraryState = libraryState,
                         cachedSongIds = cachedSongIds,
+                        downloadRequests = downloadRequests,
                         currentSongId = playbackState.currentSong?.id,
+                        onPauseDownload = { downloadManager.pause(it) },
+                        onResumeDownload = { downloadManager.resume(it) },
+                        onCancelDownload = { downloadManager.cancel(it) },
+                        onRetryDownload = { downloadManager.retryFailed(it) },
                         onPlaySong = { song, queue -> playbackController.play(song, queue) },
                         onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
                     )

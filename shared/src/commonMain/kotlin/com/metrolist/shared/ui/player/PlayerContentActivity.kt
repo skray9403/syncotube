@@ -18,9 +18,8 @@ internal fun resolvePlayerContentState(
     isContentVisible: Boolean,
     isSettledExpanded: Boolean,
     isScreenVisible: Boolean,
-    isInPipMode: Boolean,
 ): PlayerContentState {
-    val visible = isContentVisible && !isInPipMode
+    val visible = isContentVisible
     val settled = visible && isSettledExpanded
     return PlayerContentState(visible, settled, settled && isScreenVisible, visible && isScreenVisible)
 }

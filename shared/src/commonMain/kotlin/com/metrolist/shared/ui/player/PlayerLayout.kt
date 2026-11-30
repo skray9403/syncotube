@@ -426,7 +426,6 @@ internal fun TabletPlayerContent(
                                             showControls = true,
                                             useSurfaceView = false,
                                             onFullscreenClick = onToggleFullscreen,
-                                            onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
                                         )
                                     } else {
                                         CrossfadeArtwork(
@@ -1255,7 +1254,6 @@ internal fun LandscapePlayerContent(
                                             showControls = true,
                                             useSurfaceView = false,
                                             onFullscreenClick = onToggleFullscreen,
-                                            onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
                                         )
                                     } else if (!usesFullscreenThumbnail && !usesCanvasThumbnail) {
                                         CrossfadeArtwork(
