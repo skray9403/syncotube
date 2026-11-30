@@ -464,7 +464,7 @@ private val RecommendedSectionKeywords = listOf(
     "quick picks", "recommended", "listen again", "mixed for you", "start radio", "forgotten favorites",
 )
 
-internal fun selectRecommendedSongs(sections: List<HomeViewModel.HomeSection>): List<SongItem> {
+internal fun selectRecommendedSongs(sections: List<com.metrolist.shared.model.HomeSection>): List<SongItem> {
     val preferred = sections.firstOrNull { section ->
         section.items.any { it is SongItem } &&
             RecommendedSectionKeywords.any { kw -> section.title.contains(kw, ignoreCase = true) }
@@ -1153,7 +1153,7 @@ fun RedesignPlayerScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(26.dp, edgeTreatment = BlurredEdgeTreatment.Clamp)
+                            Modifier.blur(26.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
                         } else Modifier
                     ),
             )
@@ -1445,7 +1445,7 @@ fun RedesignLyricsScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Clamp)
+                            Modifier.blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
                         } else Modifier
                     ),
             )
