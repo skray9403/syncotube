@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -1284,11 +1285,16 @@ fun RedesignPlayerScreen(
 
                 // High-contrast Scrubber
                 Column {
+                    val sliderState = remember { SliderState(value = sliderVal, valueRange = 0f..1f) }
+                    LaunchedEffect(sliderVal, draggingSeek) {
+                        if (!draggingSeek) sliderState.value = sliderVal
+                    }
                     Slider(
-                        value = sliderVal,
-                        onValueChange = {
+                        state = sliderState,
+                        onValueChange = { newVal ->
                             draggingSeek = true
-                            dragPos = it * durationMs
+                            sliderState.value = newVal
+                            dragPos = newVal * durationMs
                         },
                         onValueChangeFinished = {
                             draggingSeek = false
