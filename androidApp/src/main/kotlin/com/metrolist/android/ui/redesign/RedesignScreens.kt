@@ -1285,7 +1285,7 @@ fun RedesignPlayerScreen(
 
                 // High-contrast Scrubber
                 Column {
-                    val sliderState = remember { SliderState(value = sliderVal, valueRange = 0f..1f) }
+                    val sliderState = remember { SliderState(value = sliderVal, trackRange = 0f..1f) }
                     LaunchedEffect(sliderVal, draggingSeek) {
                         if (!draggingSeek) sliderState.value = sliderVal
                     }
