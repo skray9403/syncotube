@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -71,7 +73,7 @@ data class RedesignContextMenuRequest(
     val actions: List<RedesignMenuAction>,
 )
 
-enum class RedesignSheet { None, Queue, Account }
+enum class RedesignSheet { None, Queue, Account, Cast }
 
 /**
  * Theme-matched, zero-border grouped context menu with 48.dp touch targets.
@@ -123,6 +125,7 @@ fun RedesignContextMenuOverlay(
                 color = bgColor,
                 shadowElevation = 16.dp,
                 modifier = Modifier
+                    .semantics { paneTitle = req.title }
                     .offset { IntOffset(xPx.roundToInt(), yPx.roundToInt()) }
                     .width(menuW)
                     .clickable(
@@ -182,8 +185,10 @@ fun RedesignContextMenuOverlay(
 @Composable
 fun RedesignQueueSheet(
     queue: List<SongItem>,
+    currentIndex: Int,
     currentSongId: String?,
-    onPlaySong: (SongItem) -> Unit,
+    onSelectIndex: (Int) -> Unit,
+    onRemoveIndex: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -229,8 +234,8 @@ fun RedesignQueueSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                        itemsIndexed(queue.take(40), key = { idx, s -> "${s.id}_$idx" }) { idx, song ->
-                            val active = song.id == currentSongId
+                        itemsIndexed(queue, key = { idx, s -> "${s.id}_$idx" }) { idx, song ->
+                            val active = idx == currentIndex || (currentIndex < 0 && song.id == currentSongId)
                             if (idx > 0) {
                                 HorizontalDivider(
                                     color = LocalSyncotubeChrome.current.divider,
@@ -243,10 +248,10 @@ fun RedesignQueueSheet(
                                     .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                                     .elasticPress(0.98f)
                                     .clickable {
-                                        onPlaySong(song)
+                                        onSelectIndex(idx)
                                         onDismiss()
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -264,6 +269,20 @@ fun RedesignQueueSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onRemoveIndex(idx) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Filled.Close,
+                                        contentDescription = "Remove from queue",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
@@ -339,12 +358,21 @@ fun RedesignAccountSheet(
                             modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = accountName.firstOrNull()?.uppercase() ?: "S",
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.sp,
-                            )
+                            if (signedIn) {
+                                Text(
+                                    text = accountName.first().uppercase(),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 17.sp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = MetrolistIcons.Filled.Person,
+                                    contentDescription = "Signed out account",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
                     Column(Modifier.weight(1f)) {

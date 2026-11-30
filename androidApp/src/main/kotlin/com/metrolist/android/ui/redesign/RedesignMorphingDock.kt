@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,7 +47,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -81,26 +87,26 @@ data class RedesignDockSpec(
 fun redesignDockSpecFor(route: RedesignRoute, scrolledDown: Boolean = false): RedesignDockSpec = when (route) {
     RedesignRoute.Home, RedesignRoute.Library ->
         if (scrolledDown) {
-            RedesignDockSpec(0.dp, 0.dp, 232.dp, 8.dp, 46.dp, 46.dp, RedesignDockMode.Root, showMini = true)
+            RedesignDockSpec(0.dp, 0.dp, 232.dp, 8.dp, 48.dp, 48.dp, RedesignDockMode.Root, showMini = true)
         } else {
             RedesignDockSpec(0.dp, 0.dp, 263.dp, 9.dp, 52.dp, 52.dp, RedesignDockMode.Root, showMini = true)
         }
     RedesignRoute.Search ->
         RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Search, showMini = true)
-    RedesignRoute.Player ->
+    RedesignRoute.Player, RedesignRoute.Lyrics ->
         RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 54.dp, RedesignDockMode.Player, showMini = false)
-    RedesignRoute.Lyrics, RedesignRoute.Login ->
+    RedesignRoute.Login ->
         RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Hidden, showMini = false)
     RedesignRoute.History ->
         RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "History", showMini = true)
     RedesignRoute.Downloads ->
         RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "Downloads", showMini = true)
     is RedesignRoute.Album ->
-        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = true)
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = true)
     is RedesignRoute.Playlist ->
-        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = true)
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = true)
     is RedesignRoute.Artist ->
-        RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Sub, route.name, showMini = true)
+        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, route.name, showMini = true)
     RedesignRoute.Settings ->
         RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "Settings", showMini = false)
     is RedesignRoute.NativeSettings ->
@@ -212,7 +218,14 @@ fun RedesignMorphingDock(
     )
 
     // Continuous Mini-Player visibility (no abrupt 50% snap during Predictive Back!)
-    val curMiniF = if (hasActiveTrack && curSpec.showMini) 1f else 0f
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(curSpec.mode) {
+        if (curSpec.mode == RedesignDockMode.Search) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+    val curMiniF = if (hasActiveTrack && curSpec.showMini && !(curSpec.mode == RedesignDockMode.Search && imeVisible)) 1f else 0f
     val prevMiniF = if (hasActiveTrack && prevSpec?.showMini == true) 1f else 0f
     val rawMiniVis = if (blending) curMiniF + (prevMiniF - curMiniF) * p else curMiniF
     val miniVis by animateFloatAsState(
@@ -240,6 +253,7 @@ fun RedesignMorphingDock(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
+            .then(if (curSpec.mode == RedesignDockMode.Search) Modifier.imePadding() else Modifier)
             .padding(bottom = 12.dp)
             .graphicsLayer {
                 translationY = hideFactor * 110.dp.toPx()
@@ -247,7 +261,7 @@ fun RedesignMorphingDock(
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val fitScale = ((maxWidth.value - 24f) / MaxRailWidth.value).coerceIn(0.82f, 1f)
+        val fitScale = ((maxWidth.value - 24f) / MaxRailWidth.value).coerceIn(0.92f, 1f)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.graphicsLayer {
@@ -356,7 +370,7 @@ fun RedesignMorphingDock(
                                     }
                                     inner()
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
                             )
                         }
                     }

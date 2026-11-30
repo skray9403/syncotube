@@ -69,6 +69,8 @@ data class SyncotubeChromeColors(
     val topPillContent: Color,
     val mediaPillSurface: Color,
     val mediaPillContent: Color,
+    val toastSurface: Color,
+    val toastOnSurface: Color,
     val divider: Color,
 )
 
@@ -86,6 +88,8 @@ val LocalSyncotubeChrome = compositionLocalOf {
         topPillContent = Color(0xFF1B181C),
         mediaPillSurface = Color(0xFF141518),
         mediaPillContent = Color.White,
+        toastSurface = Color(0xFF302D31),
+        toastOnSurface = Color(0xFFF4EFF4),
         divider = Color(0xFF1B181C).copy(alpha = 0.075f),
     )
 }
@@ -191,16 +195,27 @@ private val DarkNeutralFallback = darkColorScheme(
 @Composable
 fun SyncotubeRedesignTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    pureBlack: Boolean = false,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val scheme = when {
+    val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> DarkNeutralFallback
         else -> LightNeutralFallback
+    }
+    val scheme = if (darkTheme && pureBlack) {
+        baseScheme.copy(
+            surface = Color.Black,
+            background = Color.Black,
+            surfaceContainerLowest = Color(0xFF0E0C10),
+            surfaceContainerLow = Color(0xFF141217),
+        )
+    } else {
+        baseScheme
     }
     val chrome = if (darkTheme) {
         SyncotubeChromeColors(
@@ -216,6 +231,8 @@ fun SyncotubeRedesignTheme(
             topPillContent = scheme.onSurface,
             mediaPillSurface = Color(0xFF141518),
             mediaPillContent = Color.White,
+            toastSurface = scheme.inverseSurface,
+            toastOnSurface = scheme.inverseOnSurface,
             divider = scheme.onSurface.copy(alpha = 0.08f),
         )
     } else {
@@ -232,6 +249,8 @@ fun SyncotubeRedesignTheme(
             topPillContent = scheme.onSurface,
             mediaPillSurface = Color(0xFF141518),
             mediaPillContent = Color.White,
+            toastSurface = scheme.inverseSurface,
+            toastOnSurface = scheme.inverseOnSurface,
             divider = scheme.onSurface.copy(alpha = 0.075f),
         )
     }

@@ -301,7 +301,14 @@ class MainActivity : ComponentActivity() {
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { startupPresentation.contentLaidOut = true }) {
                     if (onboardingComplete) {
-                        SyncotubeRedesignApp()
+                        SyncotubeRedesignApp(
+                            incomingIntent = incomingIntentState.value,
+                            incomingPlaybackSong = incomingPlaybackSong,
+                            onConsumeIncomingIntent = {
+                                incomingIntentState.value = null
+                                incomingPlaybackSong = null
+                            },
+                        )
                     } else {
                         CompositionLocalProvider(LocalIsTv provides false) {
                             MetrolistTheme {

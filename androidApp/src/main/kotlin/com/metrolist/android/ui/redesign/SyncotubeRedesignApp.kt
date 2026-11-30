@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.redesign
 
+import android.content.Intent
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -48,6 +49,13 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.IncomingDestination
+import com.metrolist.android.ui.screens.AlbumScreen
+import com.metrolist.android.ui.screens.ArtistScreenHost
+import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
+import com.metrolist.android.ui.screens.PlaylistScreen
+import com.metrolist.android.ui.toIncomingDestination
 import com.metrolist.android.ui.screens.LoginScreen
 import com.metrolist.android.ui.screens.SettingsScreen
 import com.metrolist.android.ui.theme.PlayerColorExtractor
@@ -66,7 +74,9 @@ import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.viewmodels.PlayerViewModel
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -77,7 +87,11 @@ import org.koin.compose.koinInject
 import kotlin.math.pow
 
 @Composable
-fun SyncotubeRedesignApp() {
+fun SyncotubeRedesignApp(
+    incomingIntent: Intent? = null,
+    incomingPlaybackSong: Deferred<SongItem>? = null,
+    onConsumeIncomingIntent: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val playerConnection: PlayerConnection = koinInject()
@@ -88,6 +102,7 @@ fun SyncotubeRedesignApp() {
     val historyVm: HistoryViewModel = koinViewModel()
     val playerVm: PlayerViewModel = koinInject()
     val database: MusicDatabase = koinInject()
+    val downloadManager: SongDownloadManager = koinInject()
 
     LaunchedEffect(playerConnection) { playerConnection.ensureConnected() }
     LaunchedEffect(libraryVm) { libraryVm.setActive(true); libraryVm.refresh(false) }
@@ -181,6 +196,7 @@ fun SyncotubeRedesignApp() {
         ThemeMode.DARK, ThemeMode.PURE_BLACK -> true
         ThemeMode.AUTO -> systemDark
     }
+    val pureBlack = Settings.shared.themeMode == ThemeMode.PURE_BLACK
     val dynamicColor = Settings.shared.dynamicTheme
 
     val isDarkContentRoute = currentRoute == RedesignRoute.Player || currentRoute == RedesignRoute.Lyrics || isDarkTheme
@@ -228,10 +244,54 @@ fun SyncotubeRedesignApp() {
                     icon = MetrolistIcons.Filled.Download,
                     dividerBefore = true,
                 ) {
-                    showToast(if (offline) "Manage downloads in Downloads" else "Download queued")
+                    scope.launch {
+                        if (offline) {
+                            downloadManager.removeDownload(song)
+                            showToast("Removed download")
+                        } else {
+                            downloadManager.download(song)
+                            showToast("Download started")
+                        }
+                    }
                 },
             ),
         )
+    }
+
+    // Route incoming deep links, shortcuts, widgets, and onboarding redirects (UX-02)
+    LaunchedEffect(incomingIntent) {
+        val dest = incomingIntent?.toIncomingDestination() ?: return@LaunchedEffect
+        when (dest) {
+            IncomingDestination.Home -> push(RedesignRoute.Home)
+            IncomingDestination.Library -> push(RedesignRoute.Library)
+            IncomingDestination.Downloads -> push(RedesignRoute.Downloads)
+            IncomingDestination.Settings -> push(RedesignRoute.Settings)
+            IncomingDestination.Login -> push(RedesignRoute.Login)
+            IncomingDestination.BackupRestore -> push(RedesignRoute.NativeSettings(SettingsPageId.BACKUP_RESTORE, "Backup & restore"))
+            IncomingDestination.Updates -> push(RedesignRoute.NativeSettings(SettingsPageId.UPDATES, "Updates"))
+            IncomingDestination.Player -> push(RedesignRoute.Player)
+            is IncomingDestination.Search -> {
+                dest.query?.takeIf { it.isNotBlank() }?.let { searchVm.shared.searchQuery(it); searchVm.shared.search(recordSearchHistory = true) }
+                push(RedesignRoute.Search)
+            }
+            is IncomingDestination.PlaySearch -> {
+                searchVm.shared.searchQuery(dest.query)
+                searchVm.shared.search(recordSearchHistory = true)
+                push(RedesignRoute.Search)
+            }
+            is IncomingDestination.Album -> push(RedesignRoute.Album(dest.id, "Album", "", null))
+            is IncomingDestination.Playlist -> push(RedesignRoute.Playlist(dest.id, "Playlist", "", null))
+            is IncomingDestination.Artist -> push(RedesignRoute.Artist(dest.id, "Artist", null))
+            is IncomingDestination.PlayVideo -> {
+                val song = runCatching { incomingPlaybackSong?.await() }.getOrNull()
+                if (song != null) {
+                    playbackController.play(song, listOf(song))
+                    push(RedesignRoute.Player)
+                }
+            }
+            else -> Unit
+        }
+        onConsumeIncomingIntent()
     }
 
     // Native 1:1 Predictive Back (Continuous C1 opacity & dock crossfade — zero discontinuity!)
@@ -268,7 +328,7 @@ fun SyncotubeRedesignApp() {
         LocalPlayerConnection provides playerConnection,
         LocalMiniPlayerBottomInset provides 120.dp,
     ) {
-        SyncotubeRedesignTheme(darkTheme = isDarkTheme, dynamicColor = dynamicColor) {
+        SyncotubeRedesignTheme(darkTheme = isDarkTheme, pureBlack = pureBlack, dynamicColor = dynamicColor) {
             RedesignSystemBarsEffect(darkContentScreen = isDarkContentRoute)
 
             @Composable
@@ -295,6 +355,7 @@ fun SyncotubeRedesignApp() {
                         onOpenDownloads = { push(RedesignRoute.Downloads) },
                         onOpenSettings = { push(RedesignRoute.Settings) },
                         onOpenAccount = { activeSheet = RedesignSheet.Account },
+                        onRetry = { homeVm.shared.refresh {} },
                     )
                     RedesignRoute.Library -> RedesignLibraryScreen(
                         libraryState = libraryState,
@@ -303,7 +364,13 @@ fun SyncotubeRedesignApp() {
                         onScrollChanged = { scrolledDown = it },
                         onPlaySong = { song, queue -> playbackController.play(song, queue) },
                         onOpenItem = { item ->
-                            if (item is SongItem) playbackController.play(item, listOf(item))
+                            when (item) {
+                                is AlbumItem -> push(RedesignRoute.Album(item.id, item.title, item.artists.joinToString(", ") { it.name }, item.thumbnail))
+                                is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.author.orEmpty(), item.thumbnail))
+                                is ArtistItem -> push(RedesignRoute.Artist(item.id, item.title, item.thumbnail))
+                                is SongItem -> playbackController.play(item, listOf(item))
+                                else -> Unit
+                            }
                         },
                         onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
                         onOpenHistory = { push(RedesignRoute.History) },
@@ -316,8 +383,17 @@ fun SyncotubeRedesignApp() {
                         currentSongId = playbackState.currentSong?.id,
                         cachedSongIds = cachedSongIds,
                         onPickHistory = { searchVm.shared.searchFromHistory(it) },
+                        onRemoveHistory = { searchVm.shared.removeSearchHistoryItem(it) },
                         onPlaySong = { song, queue -> playbackController.play(song, queue) },
-                        onOpenItem = { item -> if (item is SongItem) playbackController.play(item, listOf(item)) },
+                        onOpenItem = { item ->
+                            when (item) {
+                                is AlbumItem -> push(RedesignRoute.Album(item.id, item.title, item.artists.joinToString(", ") { it.name }, item.thumbnail))
+                                is PlaylistItem -> push(RedesignRoute.Playlist(item.id, item.title, item.author.orEmpty(), item.thumbnail))
+                                is ArtistItem -> push(RedesignRoute.Artist(item.id, item.title, item.thumbnail))
+                                is SongItem -> playbackController.play(item, listOf(item))
+                                else -> Unit
+                            }
+                        },
                         onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
                     )
                     RedesignRoute.History -> RedesignHistoryScreen(
@@ -334,35 +410,25 @@ fun SyncotubeRedesignApp() {
                         onPlaySong = { song, queue -> playbackController.play(song, queue) },
                         onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
                     )
-                    is RedesignRoute.Album -> RedesignSimpleDetailScreen(
-                        title = route.title,
-                        subtitle = route.subtitle,
-                        artworkUrl = route.artworkUrl,
-                        songs = libraryState.items.filterIsInstance<SongItem>().take(15),
-                        currentSongId = playbackState.currentSong?.id,
-                        cachedSongIds = cachedSongIds,
-                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
-                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    is RedesignRoute.Album -> AlbumScreen(
+                        albumId = route.id,
+                        onBackClick = ::pop,
+                        onArtistClick = { artistId -> push(RedesignRoute.Artist(artistId, "Artist", null)) },
+                        onAlbumClick = { albumId -> push(RedesignRoute.Album(albumId, "Album", "", null)) },
                     )
-                    is RedesignRoute.Playlist -> RedesignSimpleDetailScreen(
-                        title = route.title,
-                        subtitle = route.subtitle,
-                        artworkUrl = route.artworkUrl,
-                        songs = libraryState.items.filterIsInstance<SongItem>().take(15),
-                        currentSongId = playbackState.currentSong?.id,
-                        cachedSongIds = cachedSongIds,
-                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
-                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    is RedesignRoute.Playlist -> PlaylistScreen(
+                        playlistId = route.id,
+                        thumbnailHint = route.artworkUrl,
+                        onBackClick = ::pop,
+                        onArtistClick = { artistId -> push(RedesignRoute.Artist(artistId, "Artist", null)) },
+                        onAlbumClick = { albumId -> push(RedesignRoute.Album(albumId, "Album", "", null)) },
                     )
-                    is RedesignRoute.Artist -> RedesignSimpleDetailScreen(
-                        title = route.name,
-                        subtitle = "Artist",
-                        artworkUrl = route.artworkUrl,
-                        songs = libraryState.items.filterIsInstance<SongItem>().filter { s -> s.artists.any { it.name.equals(route.name, true) } },
-                        currentSongId = playbackState.currentSong?.id,
-                        cachedSongIds = cachedSongIds,
-                        onPlaySong = { song, queue -> playbackController.play(song, queue) },
-                        onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                    is RedesignRoute.Artist -> ArtistScreenHost(
+                        artistId = route.id,
+                        onNavigateToAlbum = { albumId, _, _ -> push(RedesignRoute.Album(albumId, "Album", "", null)) },
+                        onNavigateToPlaylist = { playlistId, thumb -> push(RedesignRoute.Playlist(playlistId, "Playlist", "", thumb)) },
+                        onNavigateToArtist = { artistId -> push(RedesignRoute.Artist(artistId, "Artist", null)) },
+                        onBackClick = ::pop,
                     )
                     RedesignRoute.Player -> RedesignPlayerScreen(
                         playbackState = playbackState,
@@ -377,17 +443,29 @@ fun SyncotubeRedesignApp() {
                         onSeek = { playbackController.seekTo(it) },
                         onOpenLyrics = { push(RedesignRoute.Lyrics) },
                         onOpenQueue = { activeSheet = RedesignSheet.Queue },
-                        onCastClick = { showToast("Cast & Device Connect in Settings → Connected devices") },
+                        onCastClick = { activeSheet = RedesignSheet.Cast },
                         onMoreClick = { rect ->
                             playbackState.currentSong?.let { song ->
                                 openSongContextMenu(song, rect, forceDark = true)
                             }
                         },
+                        onToggleShuffle = { playerConnection.toggleShuffle() },
+                        onCycleRepeat = { playerConnection.cycleRepeatMode() },
+                        onOpenAlbum = {
+                            val alb = playbackState.currentSong?.album
+                            val albumId = alb?.id?.takeIf { it.isNotBlank() }
+                            if (alb != null && albumId != null) {
+                                push(RedesignRoute.Album(albumId, alb.name, "", playbackState.currentSong?.thumbnail))
+                            }
+                        },
                     )
                     RedesignRoute.Lyrics -> RedesignLyricsScreen(
                         playbackState = playbackState,
+                        syncedLyrics = playerUiState.lyrics,
+                        isLoading = playerUiState.isLyricsLoading,
                         lyricsText = playerUiState.rawLyrics,
                         ambientColor = playerAmbient,
+                        onSeek = { playbackController.seekTo(it) },
                         onBack = ::pop,
                     )
                     RedesignRoute.Settings -> RedesignSettingsRootScreen(
@@ -527,9 +605,22 @@ fun SyncotubeRedesignApp() {
                 if (activeSheet == RedesignSheet.Queue) {
                     RedesignQueueSheet(
                         queue = playbackState.queue,
+                        currentIndex = playbackState.currentQueueIndex,
                         currentSongId = playbackState.currentSong?.id,
-                        onPlaySong = { song -> playbackController.play(song, listOf(song)) },
+                        onSelectIndex = { idx -> playerConnection.skipToQueueItem(idx) },
+                        onRemoveIndex = { idx ->
+                            playerConnection.removeQueueItems(listOf(idx))
+                            showToast("Removed from queue")
+                        },
                         onDismiss = { activeSheet = RedesignSheet.None },
+                    )
+                } else if (activeSheet == RedesignSheet.Cast) {
+                    PlayerDeviceConnectSheet(
+                        onDismissRequest = { activeSheet = RedesignSheet.None },
+                        onNavigateToIntegrations = {
+                            activeSheet = RedesignSheet.None
+                            push(RedesignRoute.NativeSettings(SettingsPageId.DEVICE_CONNECT, "Connected devices"))
+                        },
                     )
                 } else if (activeSheet == RedesignSheet.Account) {
                     RedesignAccountSheet(
@@ -550,16 +641,16 @@ fun SyncotubeRedesignApp() {
                     visible = toastMsg != null,
                     enter = fadeIn(RedesignMotion.effectsTween(140)) + slideInVertically { -it / 2 },
                     exit = fadeOut(RedesignMotion.effectsTween(120)) + slideOutVertically { -it / 2 },
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp),
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF141518),
-                        shadowElevation = 10.dp,
+                        color = LocalSyncotubeChrome.current.toastSurface,
+                        shadowElevation = 6.dp,
                     ) {
                         Text(
                             text = toastMsg.orEmpty(),
-                            color = Color.White,
+                            color = LocalSyncotubeChrome.current.toastOnSurface,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
