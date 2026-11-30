@@ -9,7 +9,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -553,11 +555,31 @@ fun SyncotubeRedesignApp(
                     AnimatedContent(
                         targetState = currentRoute,
                         transitionSpec = {
-                            if (isLiveDragging || lastCommitWasPredictive || targetState == RedesignRoute.Player) {
-                                fadeIn(RedesignMotion.effectsTween(1)) togetherWith fadeOut(RedesignMotion.effectsTween(1))
-                            } else {
-                                (fadeIn(RedesignMotion.effectsTween(170)) + scaleIn(initialScale = 0.985f, animationSpec = RedesignMotion.spatialSpring())) togetherWith
-                                    fadeOut(RedesignMotion.effectsTween(120))
+                            val isRootSwitch = (initialState == RedesignRoute.Home && targetState == RedesignRoute.Library) ||
+                                (initialState == RedesignRoute.Library && targetState == RedesignRoute.Home)
+                            val isLyricsAmbient = (initialState == RedesignRoute.Player && targetState == RedesignRoute.Lyrics) ||
+                                (initialState == RedesignRoute.Lyrics && targetState == RedesignRoute.Player)
+                            when {
+                                isLiveDragging || lastCommitWasPredictive || targetState == RedesignRoute.Player -> {
+                                    fadeIn(RedesignMotion.effectsTween(1)) togetherWith fadeOut(RedesignMotion.effectsTween(1))
+                                }
+                                isRootSwitch -> {
+                                    fadeIn(RedesignMotion.effectsTween(150)) togetherWith fadeOut(RedesignMotion.effectsTween(120))
+                                }
+                                targetState == RedesignRoute.Search -> {
+                                    (fadeIn(RedesignMotion.effectsTween(170)) + scaleIn(initialScale = 0.985f, animationSpec = RedesignMotion.spatialSpring())) togetherWith
+                                        fadeOut(RedesignMotion.effectsTween(120))
+                                }
+                                isLyricsAmbient -> {
+                                    fadeIn(RedesignMotion.effectsTween(200)) togetherWith fadeOut(RedesignMotion.effectsTween(160))
+                                }
+                                else -> {
+                                    // M3 Shared Axis X (±30dp glide, 260ms)
+                                    (slideInHorizontally(RedesignMotion.effectsTween(260)) { (it * 0.08f).toInt() } +
+                                        fadeIn(RedesignMotion.effectsTween(180))) togetherWith
+                                        (slideOutHorizontally(RedesignMotion.effectsTween(220)) { -(it * 0.06f).toInt() } +
+                                            fadeOut(RedesignMotion.effectsTween(100)))
+                                }
                             }
                         },
                         label = "routeTransition",

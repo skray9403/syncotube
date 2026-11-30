@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -92,6 +93,33 @@ val LocalSyncotubeChrome = compositionLocalOf {
         toastOnSurface = Color(0xFFF4EFF4),
         divider = Color(0xFF1B181C).copy(alpha = 0.075f),
     )
+}
+
+
+object RedesignTokens {
+    val space0 = 0.dp
+    val space1 = 4.dp
+    val space2 = 8.dp
+    val space3 = 12.dp
+    val space4 = 16.dp
+    val space5 = 20.dp
+    val space6 = 24.dp
+    val space7 = 28.dp
+    val space8 = 32.dp
+    val space9 = 40.dp
+    val space10 = 48.dp
+
+    val touchTargetMin = 48.dp
+    val iconStandard = 20.dp
+    val iconProminent = 24.dp
+    val iconHero = 28.dp
+
+    val shapeExtraSmall = RoundedCornerShape(4.dp)
+    val shapeSmall = RoundedCornerShape(8.dp)
+    val shapeMedium = RoundedCornerShape(12.dp)
+    val shapeLarge = RoundedCornerShape(16.dp)
+    val shapeExtraLarge = RoundedCornerShape(24.dp)
+    val shapeFull = CircleShape
 }
 
 object RedesignMotion {

@@ -38,6 +38,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -276,7 +287,7 @@ private fun CoordinatedTopHeader(
         Surface(
             shape = CircleShape,
             color = chrome.topPillSurface,
-            shadowElevation = 2.dp,
+            shadowElevation = 6.dp,
         ) {
             Row(
                 modifier = Modifier.height(48.dp).padding(horizontal = 2.dp),
@@ -335,15 +346,11 @@ private fun TopToolbarIcon(
     tint: Color,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .elasticPress(0.90f)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(RedesignTokens.touchTargetMin).elasticPress(0.96f),
     ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(RedesignTokens.iconStandard))
     }
 }
 
@@ -353,39 +360,28 @@ private fun MorphFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val radius by animateDpAsState(
-        targetValue = if (selected) 20.dp else 11.dp,
-        animationSpec = RedesignMotion.spatialSpring(),
-        label = "chipRadius",
-    )
-    val bg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        animationSpec = RedesignMotion.effectsTween(150),
-        label = "chipBg",
-    )
-    val fg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = RedesignMotion.effectsTween(150),
-        label = "chipFg",
-    )
-    Box(
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+            )
+        },
+        shape = if (selected) RedesignTokens.shapeFull else RedesignTokens.shapeMedium,
+        border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
         modifier = Modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .height(38.dp)
-                .clip(RoundedCornerShape(radius))
-                .background(bg)
-                .elasticPress(0.94f)
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-    }
+            .defaultMinSize(minHeight = RedesignTokens.touchTargetMin)
+            .elasticPress(0.96f),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1341,10 +1337,10 @@ fun RedesignPlayerScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.White.copy(alpha = 0.08f),
-                    shadowElevation = 20.dp,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    shape = RedesignTokens.shapeExtraLarge,
+                    color = Color.White.copy(alpha = 0.06f),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.widthIn(max = 352.dp).fillMaxWidth().aspectRatio(1f),
                 ) {
                     AsyncImage(
                         model = song?.thumbnail,
@@ -1419,14 +1415,6 @@ fun RedesignPlayerScreen(
                         onValueChangeFinished = {
                             draggingSeek = false
                             onSeek(dragPos.toLong())
-                        },
-                        thumb = {
-                            Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White),
-                            )
                         },
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
@@ -1544,8 +1532,18 @@ fun RedesignLyricsScreen(
         validSynced.indexOfLast { it.time <= playbackState.positionMs }.coerceAtLeast(0)
     }
     val listState = rememberLazyListState()
-    LaunchedEffect(activeIdx, validSynced.size) {
-        if (validSynced.isNotEmpty() && activeIdx in validSynced.indices) {
+    var manualScrollPaused by remember { mutableStateOf(false) }
+    val isUserScrolling = listState.isScrollInProgress
+    LaunchedEffect(isUserScrolling) {
+        if (isUserScrolling) {
+            manualScrollPaused = true
+        } else if (manualScrollPaused) {
+            delay(4000L)
+            manualScrollPaused = false
+        }
+    }
+    LaunchedEffect(activeIdx, validSynced.size, manualScrollPaused) {
+        if (!manualScrollPaused && validSynced.isNotEmpty() && activeIdx in validSynced.indices) {
             listState.animateScrollToItem((activeIdx - 1).coerceAtLeast(0))
         }
     }
@@ -1556,23 +1554,22 @@ fun RedesignLyricsScreen(
             .fillMaxSize()
             .background(ambientColor)
             .statusBarsPadding()
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = RedesignTokens.space6, vertical = RedesignTokens.space3),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = RedesignTokens.space4),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RedesignTokens.space3),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(chrome.mediaPillSurface)
-                    .elasticPress(0.90f)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
+            FilledTonalIconButton(
+                onClick = onBack,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = chrome.mediaPillSurface,
+                    contentColor = chrome.mediaPillContent,
+                ),
+                modifier = Modifier.size(RedesignTokens.touchTargetMin).elasticPress(0.96f),
             ) {
-                Icon(MetrolistIcons.Rounded.KeyboardArrowDown, contentDescription = "Back", tint = chrome.mediaPillContent)
+                Icon(MetrolistIcons.Rounded.KeyboardArrowDown, contentDescription = "Back")
             }
             AsyncImage(
                 model = song?.thumbnail,
@@ -1584,6 +1581,14 @@ fun RedesignLyricsScreen(
                 Text(song?.title ?: "Lyrics", color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(song?.artists?.joinToString(", ") { it.name }.orEmpty(), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (manualScrollPaused && validSynced.isNotEmpty()) {
+                FilledTonalButton(
+                    onClick = { manualScrollPaused = false },
+                    modifier = Modifier.height(38.dp).elasticPress(0.96f),
+                ) {
+                    Text("Sync", style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
 
         if (isLoading && validSynced.isEmpty() && staticLines.isEmpty()) {
@@ -1591,28 +1596,58 @@ fun RedesignLyricsScreen(
                 CircularProgressIndicator(color = Color.White)
             }
         } else if (validSynced.isNotEmpty()) {
+            val posSec = playbackState.positionMs / 1000.0
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(top = 12.dp, bottom = 112.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(validSynced.size, key = { idx -> "${validSynced[idx].time}_$idx" }) { idx ->
                     val entry = validSynced[idx]
                     val isActive = idx == activeIdx
-                    Text(
-                        text = entry.text,
-                        color = if (isActive) Color.White else Color.White.copy(alpha = 0.48f),
-                        fontSize = if (isActive) 24.sp else 21.sp,
-                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
-                        lineHeight = if (isActive) 32.sp else 28.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSeek(entry.time) }
-                            .padding(vertical = 4.dp),
-                    )
+                    val words = entry.words
+                    if (isActive && !words.isNullOrEmpty()) {
+                        val annotated = buildAnnotatedString {
+                            words.forEach { w ->
+                                val activeWordColor = when {
+                                    posSec >= w.endTime -> Color.White
+                                    posSec >= w.startTime -> Color.White
+                                    else -> Color.White.copy(alpha = 0.42f)
+                                }
+                                withStyle(SpanStyle(color = activeWordColor)) {
+                                    append(w.text)
+                                    if (w.hasTrailingSpace) append(" ")
+                                }
+                            }
+                        }
+                        Text(
+                            text = annotated,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 32.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = RedesignTokens.touchTargetMin)
+                                .clip(RedesignTokens.shapeMedium)
+                                .clickable { onSeek(entry.time) }
+                                .padding(vertical = 4.dp),
+                        )
+                    } else {
+                        Text(
+                            text = entry.text,
+                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.45f),
+                            fontSize = if (isActive) 24.sp else 21.sp,
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                            lineHeight = if (isActive) 32.sp else 28.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = RedesignTokens.touchTargetMin)
+                                .clip(RedesignTokens.shapeMedium)
+                                .clickable { onSeek(entry.time) }
+                                .padding(vertical = 4.dp),
+                        )
+                    }
                 }
             }
         } else if (staticLines.isNotEmpty()) {

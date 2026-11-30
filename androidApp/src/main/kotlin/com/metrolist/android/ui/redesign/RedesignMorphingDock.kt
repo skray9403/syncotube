@@ -126,6 +126,15 @@ private fun rememberDockDp(target: Dp, live: Boolean, reduceMotion: Boolean): ()
     return { if (live || reduceMotion) target else anim.value.coerceAtLeast(0.dp) }
 }
 
+@Composable
+private fun rememberDockAlpha(target: Float, live: Boolean, reduceMotion: Boolean): Float {
+    val anim = remember { Animatable(target) }
+    LaunchedEffect(target, live, reduceMotion) {
+        if (live || reduceMotion) anim.snapTo(target) else anim.animateTo(target, RedesignMotion.effectsTween(150))
+    }
+    return (if (live || reduceMotion) target else anim.value).coerceIn(0f, 1f)
+}
+
 private fun Modifier.dockSize(width: () -> Dp, height: () -> Dp): Modifier =
     layout { measurable, _ ->
         val w = width().roundToPx().coerceAtLeast(0)
@@ -240,10 +249,10 @@ fun RedesignMorphingDock(
         val b = if (prevSpec?.mode == mode) 1f else 0f
         return if (blending) a + (b - a) * p else a
     }
-    val opTabs by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Root), RedesignMotion.effectsTween(150), label = "opTabs")
-    val opSearch by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Search), RedesignMotion.effectsTween(150), label = "opSearch")
-    val opSub by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Sub), RedesignMotion.effectsTween(150), label = "opSub")
-    val opPlayer by animateFloatAsState(targetLayerAlpha(RedesignDockMode.Player), RedesignMotion.effectsTween(150), label = "opPlayer")
+    val opTabs = rememberDockAlpha(targetLayerAlpha(RedesignDockMode.Root), isLiveDragging, reduceMotion)
+    val opSearch = rememberDockAlpha(targetLayerAlpha(RedesignDockMode.Search), isLiveDragging, reduceMotion)
+    val opSub = rememberDockAlpha(targetLayerAlpha(RedesignDockMode.Sub), isLiveDragging, reduceMotion)
+    val opPlayer = rememberDockAlpha(targetLayerAlpha(RedesignDockMode.Player), isLiveDragging, reduceMotion)
 
     val activeMode = if (blending && p >= 0.5f && prevSpec != null) prevSpec.mode else curSpec.mode
     val leftVis: () -> Float = { (leftW().value / 20f).coerceIn(0f, 1f) }
