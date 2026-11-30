@@ -110,7 +110,7 @@ fun redesignDockSpecFor(route: RedesignRoute, scrolledDown: Boolean = false): Re
     RedesignRoute.Settings ->
         RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, "Settings", showMini = false)
     is RedesignRoute.NativeSettings ->
-        RedesignDockSpec(52.dp, 8.dp, 264.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Sub, route.title, showMini = false)
+        RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Hidden, showMini = false)
 }
 
 private val MaxRailWidth = 324.dp
@@ -146,7 +146,7 @@ private fun Modifier.solidTonalCapsule(
 ): Modifier = this
     .graphicsLayer {
         alpha = visibility()
-        shadowElevation = (1f - mix() * 0.35f) * 9.dp.toPx()
+        shadowElevation = (1f - mix() * 0.35f) * 5.dp.toPx()
         shape = CircleShape
         clip = false
     }
@@ -316,7 +316,7 @@ fun RedesignMorphingDock(
                         imageVector = if (activeMode == RedesignDockMode.Search) MetrolistIcons.Filled.Close else MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = if (activeMode == RedesignDockMode.Search) "Close search" else "Back",
                         tint = leftFg,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
@@ -563,7 +563,7 @@ private fun IntegratedPlayerTransport(
         }
         Box(
             modifier = Modifier
-                .weight(1.35f)
+                .weight(1.12f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(playRadius))
                 .background(Color.White)

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -271,7 +273,7 @@ private fun CoordinatedTopHeader(
         Surface(
             shape = CircleShape,
             color = chrome.topPillSurface,
-            shadowElevation = 6.dp,
+            shadowElevation = 2.dp,
         ) {
             Row(
                 modifier = Modifier.height(48.dp).padding(horizontal = 2.dp),
@@ -498,13 +500,16 @@ fun RedesignHomeScreen(
         allSections.firstOrNull { it.items.any { item -> item is SongItem } }?.title
     }
     val otherSections = remember(allSections, firstSectionTitle) {
-        allSections.filter { it.title != firstSectionTitle && it.items.isNotEmpty() }.take(2)
+        allSections.filter { it.title != firstSectionTitle && it.items.isNotEmpty() }.take(1)
+    }
+    val moodChips = remember(homeState.chips) {
+        homeState.chips.filterNot { it.title.equals("Podcasts", ignoreCase = true) }
     }
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(top = 8.dp, bottom = 176.dp, start = 16.dp, end = 16.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 196.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         item(key = "header") {
             CoordinatedTopHeader(
@@ -519,13 +524,13 @@ fun RedesignHomeScreen(
             )
         }
 
-        if (homeState.chips.isNotEmpty()) {
+        if (moodChips.isNotEmpty()) {
             item(key = "chips") {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(bottom = 18.dp),
                 ) {
-                    items(homeState.chips, key = { it.title }) { chip ->
+                    items(moodChips, key = { it.title }) { chip ->
                         MorphFilterChip(
                             label = chip.title,
                             selected = homeState.selectedChip == chip,
@@ -658,7 +663,7 @@ fun RedesignHomeScreen(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(
-                        text = firstSectionTitle ?: "Quick picks",
+                        text = "Quick picks",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.4).sp,
@@ -791,8 +796,8 @@ fun RedesignLibraryScreen(
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(top = 8.dp, bottom = 176.dp, start = 16.dp, end = 16.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 196.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         item {
             CoordinatedTopHeader(
@@ -903,8 +908,8 @@ fun RedesignHistoryScreen(
         historyState.uiDisplayedEntries.map { it.toSongItem() }
     }
     LazyColumn(
-        contentPadding = PaddingValues(top = 12.dp, bottom = 176.dp, start = 16.dp, end = 16.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 196.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         item {
             Text("RECENTLY PLAYED", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
@@ -938,8 +943,8 @@ fun RedesignDownloadsScreen(
         libraryState.items.filterIsInstance<SongItem>().filter { it.isAvailableOffline(cachedSongIds) }
     }
     LazyColumn(
-        contentPadding = PaddingValues(top = 12.dp, bottom = 176.dp, start = 16.dp, end = 16.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 196.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         item {
             Text("${offlineSongs.size} OFFLINE TRACKS", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
@@ -987,8 +992,8 @@ fun RedesignSearchScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(top = 12.dp, bottom = 176.dp, start = 16.dp, end = 16.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 196.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         item {
             val hasQ = searchState.query.isNotBlank()
@@ -1083,6 +1088,7 @@ fun RedesignSearchScreen(
  * - High-contrast progress slider
  * - Equal-weight borderless Lyrics / Cast / Queue secondary actions (ZERO Video button)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RedesignPlayerScreen(
     playbackState: PlaybackUiState,
@@ -1288,6 +1294,14 @@ fun RedesignPlayerScreen(
                             draggingSeek = false
                             onSeek(dragPos.toLong())
                         },
+                        thumb = {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                            )
+                        },
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
                             activeTrackColor = Color.White,
@@ -1319,12 +1333,17 @@ fun RedesignPlayerScreen(
                             .clickable(onClick = onToggleShuffle),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            MetrolistIcons.Filled.Shuffle,
-                            contentDescription = if (playbackState.isShuffled) "Shuffle on" else "Shuffle off",
-                            tint = if (playbackState.isShuffled) Color.White else Color.White.copy(alpha = 0.62f),
-                            modifier = Modifier.size(20.dp),
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(
+                                MetrolistIcons.Filled.Shuffle,
+                                contentDescription = if (playbackState.isShuffled) "Shuffle on" else "Shuffle off",
+                                tint = if (playbackState.isShuffled) Color.White else Color.White.copy(alpha = 0.62f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            if (playbackState.isShuffled) {
+                                Box(Modifier.size(4.dp).clip(CircleShape).background(Color.White))
+                            }
+                        }
                     }
                     PlayerSecondaryAction(MetrolistIcons.Filled.Lyrics, "Lyrics", onOpenLyrics, Modifier.weight(1f))
                     PlayerSecondaryAction(MetrolistIcons.Filled.Cast, "Cast", onCastClick, Modifier.weight(1f))
@@ -1340,12 +1359,17 @@ fun RedesignPlayerScreen(
                             .clickable(onClick = onCycleRepeat),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            repeatIcon,
-                            contentDescription = "Repeat mode",
-                            tint = if (repeatActive) Color.White else Color.White.copy(alpha = 0.62f),
-                            modifier = Modifier.size(20.dp),
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(
+                                repeatIcon,
+                                contentDescription = "Repeat mode",
+                                tint = if (repeatActive) Color.White else Color.White.copy(alpha = 0.62f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                            if (repeatActive) {
+                                Box(Modifier.size(4.dp).clip(CircleShape).background(Color.White))
+                            }
+                        }
                     }
                 }
             }
@@ -1543,8 +1567,8 @@ fun RedesignSettingsRootScreen(
     val accountThumb = Settings.shared.accountThumbnail
 
     LazyColumn(
-        contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp, start = 16.dp, end = 16.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 136.dp, start = 16.dp, end = 16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
         item(key = "search") {
             Row(
