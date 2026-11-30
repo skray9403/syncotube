@@ -823,14 +823,6 @@ fun RedesignLibraryScreen(
                     onClick = onOpenDownloads,
                     modifier = Modifier.weight(1f),
                 )
-                if (query.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { query = "" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(MetrolistIcons.Filled.Close, contentDescription = "Clear settings search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                }
             }
         }
         item {
@@ -1578,6 +1570,14 @@ fun RedesignSettingsRootScreen(
                     },
                     modifier = Modifier.weight(1f),
                 )
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { query = "" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(MetrolistIcons.Filled.Close, contentDescription = "Clear settings search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
