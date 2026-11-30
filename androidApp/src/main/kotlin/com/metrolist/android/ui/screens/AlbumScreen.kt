@@ -52,7 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -278,6 +283,20 @@ fun AlbumScreen(
                     },
                     actions = {
                         IconButton(
+                            modifier = Modifier.tvFocusHighlight(CircleShape),
+                            onClick = {
+                                val url = ShareUrls.album(albumId)
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, url)
+                                }
+                                context.startActivity(Intent.createChooser(share, albumInfo?.title ?: "Share"))
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(MetrolistIcons.Filled.Share, contentDescription = "Share")
+                        }
+                        IconButton(
                             modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
                             onClick = { showMenu = true },
                             shapes = IconButtonDefaults.shapes(),
@@ -296,6 +315,31 @@ fun AlbumScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
+            // Full-bleed editorial artwork backdrop fading seamlessly into Material surface
+            val heroThumb = (albumInfo ?: preview)?.thumbnail
+            if (!heroThumb.isNullOrBlank()) {
+                val surf = MaterialTheme.colorScheme.surface
+                Box(modifier = Modifier.fillMaxWidth().height(390.dp)) {
+                    AsyncImage(
+                        model = heroThumb,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to surf.copy(alpha = 0.12f),
+                                    0.45f to surf.copy(alpha = 0.25f),
+                                    0.78f to surf.copy(alpha = 0.82f),
+                                    1.0f to surf,
+                                )
+                            ),
+                    )
+                }
+            }
             when {
                 isLoading && albumInfo == null && preview == null -> {
                     CollectionLoadingPlaceholder(

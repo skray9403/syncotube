@@ -3,6 +3,12 @@ package com.metrolist.android.ui.redesign
 import android.app.Activity
 import android.os.Build
 import android.provider.Settings as AndroidSettings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,6 +20,19 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import java.text.BreakIterator
+import java.util.Locale
+
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -25,6 +44,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -314,4 +334,66 @@ fun clampPlayerAmbientColor(extracted: Color?): Color {
     hsv[1] = hsv[1].coerceIn(0.24f, 0.56f)
     hsv[2] = hsv[2].coerceIn(0.11f, 0.21f)
     return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+internal fun mechanicalSlotKeys(text: String): List<Pair<Int, Char>> {
+    val len = text.length
+    return text.mapIndexed { idx, ch -> (len - 1 - idx) to ch }
+}
+
+/**
+ * Selective rolling-digit counter for changing numeric telemetry (Player timestamps, download %).
+ * Uses right-aligned Compose key(slotKey) slots + tabular numerals (tnum) + reserved min width so
+ * length changes (e.g. 9:59 -> 10:00) keep units/tens slots anchored with zero width jitter.
+ */
+@Composable
+fun MechanicalText(
+    text: String,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    minWidth: Dp = 44.dp,
+) {
+    val reduceMotion = rememberReduceMotion()
+    val tabularStyle = remember(style) { style.copy(fontFeatureSettings = "tnum") }
+    val slots = remember(text) { mechanicalSlotKeys(text) }
+
+    Row(
+        modifier = modifier
+            .widthIn(min = minWidth)
+            .clipToBounds()
+            .clearAndSetSemantics { contentDescription = text },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        slots.forEach { (slotKey, ch) ->
+            key(slotKey) {
+                if (reduceMotion || !ch.isDigit()) {
+                    Text(
+                        text = ch.toString(),
+                        color = color,
+                        style = tabularStyle,
+                        maxLines = 1,
+                    )
+                } else {
+                    AnimatedContent(
+                        targetState = ch,
+                        transitionSpec = {
+                            (slideInVertically(RedesignMotion.effectsTween(180)) { it } +
+                                fadeIn(RedesignMotion.effectsTween(150))) togetherWith
+                                (slideOutVertically(RedesignMotion.effectsTween(160)) { -it } +
+                                    fadeOut(RedesignMotion.effectsTween(120)))
+                        },
+                        label = "mechSlot_$slotKey",
+                    ) { digit ->
+                        Text(
+                            text = digit.toString(),
+                            color = color,
+                            style = tabularStyle,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

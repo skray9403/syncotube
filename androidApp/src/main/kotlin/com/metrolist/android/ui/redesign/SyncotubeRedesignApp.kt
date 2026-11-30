@@ -132,6 +132,7 @@ fun SyncotubeRedesignApp(
     var backEdgeDir by remember { mutableIntStateOf(1) }
     var isLiveDragging by remember { mutableStateOf(false) }
     var lastCommitWasPredictive by remember { mutableStateOf(false) }
+    var lastNavWasPop by remember { mutableStateOf(false) }
 
     // Smooth, glitch-free Mini-Player <-> Full-Player expansion progress (0f = collapsed, 1f = expanded)
     val playerExpand = remember { Animatable(0f) }
@@ -177,6 +178,7 @@ fun SyncotubeRedesignApp(
 
     fun push(route: RedesignRoute) {
         if (backStack.lastOrNull() == route) return
+        lastNavWasPop = false
         scrolledDown = false
         if (route == RedesignRoute.Home || route == RedesignRoute.Library) {
             rootTab = route
@@ -188,6 +190,7 @@ fun SyncotubeRedesignApp(
 
     fun pop() {
         if (backStack.size > 1) {
+            lastNavWasPop = true
             scrolledDown = false
             backStack = backStack.dropLast(1)
         }
@@ -339,6 +342,7 @@ fun SyncotubeRedesignApp(
                 when (route) {
                     RedesignRoute.Home -> RedesignHomeScreen(
                         homeState = homeState,
+                        historyState = historyState,
                         currentSongId = playbackState.currentSong?.id,
                         cachedSongIds = cachedSongIds,
                         onScrollChanged = { scrolledDown = it },
@@ -354,6 +358,7 @@ fun SyncotubeRedesignApp(
                             }
                         },
                         onSongMenu = { song, rect -> openSongContextMenu(song, rect, forceDark = false) },
+                        onOpenLiked = { push(RedesignRoute.Playlist("LM", "Liked songs", "", null)) },
                         onOpenHistory = { push(RedesignRoute.History) },
                         onOpenDownloads = { push(RedesignRoute.Downloads) },
                         onOpenSettings = { push(RedesignRoute.Settings) },
@@ -448,6 +453,9 @@ fun SyncotubeRedesignApp(
                                 scope.launch { SongLikeState.toggleLike(song) }
                             }
                         },
+                        onTogglePlay = { playbackController.togglePlayPause() },
+                        onSkipPrev = { playbackController.skipToPrevious() },
+                        onSkipNext = { playbackController.skipToNext() },
                         onSeek = { playbackController.seekTo(it) },
                         onOpenLyrics = { push(RedesignRoute.Lyrics) },
                         onOpenQueue = { activeSheet = RedesignSheet.Queue },
@@ -469,10 +477,21 @@ fun SyncotubeRedesignApp(
                     )
                     RedesignRoute.Lyrics -> RedesignLyricsScreen(
                         playbackState = playbackState,
+                        isLiked = playbackState.currentSong?.let { SongLikeState.isLiked(it.id) } == true,
                         syncedLyrics = playerUiState.lyrics,
                         isLoading = playerUiState.isLyricsLoading,
                         lyricsText = playerUiState.rawLyrics,
                         ambientColor = playerAmbient,
+                        onToggleLike = {
+                            playbackState.currentSong?.let { song ->
+                                scope.launch { SongLikeState.toggleLike(song) }
+                            }
+                        },
+                        onMoreClick = { rect ->
+                            playbackState.currentSong?.let { song ->
+                                openSongContextMenu(song, rect, forceDark = true)
+                            }
+                        },
                         onSeek = { playbackController.seekTo(it) },
                         onBack = ::pop,
                     )
@@ -559,8 +578,16 @@ fun SyncotubeRedesignApp(
                                 (initialState == RedesignRoute.Library && targetState == RedesignRoute.Home)
                             val isLyricsAmbient = (initialState == RedesignRoute.Player && targetState == RedesignRoute.Lyrics) ||
                                 (initialState == RedesignRoute.Lyrics && targetState == RedesignRoute.Player)
+                            val dir = if (lastNavWasPop) -1 else 1
                             when {
-                                isLiveDragging || lastCommitWasPredictive || targetState == RedesignRoute.Player -> {
+                                isLiveDragging || lastCommitWasPredictive -> {
+                                    fadeIn(RedesignMotion.effectsTween(1)) togetherWith fadeOut(RedesignMotion.effectsTween(1))
+                                }
+                                isLyricsAmbient -> {
+                                    // Symmetric Player <-> Lyrics shared ambient crossfade
+                                    fadeIn(RedesignMotion.effectsTween(200)) togetherWith fadeOut(RedesignMotion.effectsTween(160))
+                                }
+                                targetState == RedesignRoute.Player -> {
                                     fadeIn(RedesignMotion.effectsTween(1)) togetherWith fadeOut(RedesignMotion.effectsTween(1))
                                 }
                                 isRootSwitch -> {
@@ -570,14 +597,11 @@ fun SyncotubeRedesignApp(
                                     (fadeIn(RedesignMotion.effectsTween(170)) + scaleIn(initialScale = 0.985f, animationSpec = RedesignMotion.spatialSpring())) togetherWith
                                         fadeOut(RedesignMotion.effectsTween(120))
                                 }
-                                isLyricsAmbient -> {
-                                    fadeIn(RedesignMotion.effectsTween(200)) togetherWith fadeOut(RedesignMotion.effectsTween(160))
-                                }
                                 else -> {
-                                    // M3 Shared Axis X (±30dp glide, 260ms)
-                                    (slideInHorizontally(RedesignMotion.effectsTween(260)) { (it * 0.08f).toInt() } +
+                                    // Directional M3 Shared Axis X (±30dp glide, 260ms)
+                                    (slideInHorizontally(RedesignMotion.effectsTween(260)) { dir * (it * 0.08f).toInt() } +
                                         fadeIn(RedesignMotion.effectsTween(180))) togetherWith
-                                        (slideOutHorizontally(RedesignMotion.effectsTween(220)) { -(it * 0.06f).toInt() } +
+                                        (slideOutHorizontally(RedesignMotion.effectsTween(220)) { -dir * (it * 0.06f).toInt() } +
                                             fadeOut(RedesignMotion.effectsTween(100)))
                                 }
                             }

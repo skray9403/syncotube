@@ -37,6 +37,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,7 +99,7 @@ fun redesignDockSpecFor(route: RedesignRoute, scrolledDown: Boolean = false): Re
     RedesignRoute.Search ->
         RedesignDockSpec(52.dp, 8.dp, 204.dp, 8.dp, 52.dp, 52.dp, RedesignDockMode.Search, showMini = true)
     RedesignRoute.Player, RedesignRoute.Lyrics ->
-        RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 54.dp, RedesignDockMode.Player, showMini = false)
+        RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Hidden, showMini = false)
     RedesignRoute.Login ->
         RedesignDockSpec(0.dp, 0.dp, 324.dp, 0.dp, 0.dp, 52.dp, RedesignDockMode.Hidden, showMini = false)
     RedesignRoute.History ->
@@ -295,9 +300,34 @@ fun RedesignMorphingDock(
                 }
             }
 
+            var outerPressed by remember { mutableStateOf(false) }
+            val outerScale by animateFloatAsState(
+                targetValue = if (outerPressed && !reduceMotion) 0.985f else 1f,
+                animationSpec = RedesignMotion.spatialSpring(),
+                label = "dockOuterScale",
+            )
+            val outerTranslateY by animateDpAsState(
+                targetValue = if (outerPressed && !reduceMotion) 1.dp else 0.dp,
+                animationSpec = RedesignMotion.spatialSpring(),
+                label = "dockOuterY",
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = outerScale
+                        scaleY = outerScale
+                        translationY = outerTranslateY.toPx()
+                    }
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                outerPressed = ev.changes.any { it.pressed }
+                            }
+                        }
+                    },
             ) {
                 // LEFT CAPSULE (Back / Close — subtle primaryContainer accent on Subpages)
                 val leftBg = if (activeMode == RedesignDockMode.Sub) {
@@ -316,7 +346,7 @@ fun RedesignMorphingDock(
                         .solidTonalCapsule(playerMix, leftBg, chrome.mediaPillSurface, leftVis)
                         .then(
                             if (targetLeftW > 20.dp) {
-                                Modifier.elasticPress(0.92f).clickable(onClick = onBack)
+                                Modifier.clickable(onClick = onBack)
                             } else Modifier,
                         ),
                     contentAlignment = Alignment.Center,
@@ -402,16 +432,7 @@ fun RedesignMorphingDock(
                             )
                         }
                     }
-                    if (opPlayer > 0.02f) {
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = opPlayer }) {
-                            IntegratedPlayerTransport(
-                                isPlaying = isPlaying,
-                                onTogglePlay = onTogglePlay,
-                                onSkipPrev = onSkipPrev,
-                                onSkipNext = onSkipNext,
-                            )
-                        }
-                    }
+
                 }
 
                 Spacer(Modifier.dockSize(rightGap, dockH))
@@ -425,7 +446,7 @@ fun RedesignMorphingDock(
                         .onGloballyPositioned { overflowBounds = it.boundsInRoot() }
                         .then(
                             if (targetRightW > 20.dp) {
-                                Modifier.elasticPress(0.92f).clickable {
+                                Modifier.clickable {
                                     when (activeMode) {
                                         RedesignDockMode.Root -> onOpenSearch()
                                         RedesignDockMode.Search -> onSearchChange("")
@@ -463,46 +484,29 @@ private fun RootDockTabs(
     compact: Boolean,
     onSelectRoot: (RedesignRoute) -> Unit,
 ) {
-    val chrome = LocalSyncotubeChrome.current
     val isLibrary = rootTab == RedesignRoute.Library
-    val indicatorBias by animateFloatAsState(
-        targetValue = if (isLibrary) 1f else 0f,
-        animationSpec = RedesignMotion.spatialSpring(),
-        label = "tabIndicator",
-    )
-    BoxWithConstraints(
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .padding(4.dp)
             .selectableGroup(),
     ) {
-        val halfW = maxWidth / 2f
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(halfW)
-                .graphicsLayer { translationX = halfW.toPx() * indicatorBias }
-                .clip(CircleShape)
-                .background(chrome.dockPillActive),
+        DockTabCell(
+            label = "Home",
+            icon = MetrolistIcons.Filled.Home,
+            selected = !isLibrary,
+            compact = compact,
+            onClick = { onSelectRoot(RedesignRoute.Home) },
+            modifier = Modifier.weight(1f),
         )
-        Row(Modifier.fillMaxSize()) {
-            DockTabCell(
-                label = "Home",
-                icon = MetrolistIcons.Filled.Home,
-                selected = !isLibrary,
-                compact = compact,
-                onClick = { onSelectRoot(RedesignRoute.Home) },
-                modifier = Modifier.weight(1f),
-            )
-            DockTabCell(
-                label = "Library",
-                icon = MetrolistIcons.Filled.LibraryMusic,
-                selected = isLibrary,
-                compact = compact,
-                onClick = { onSelectRoot(RedesignRoute.Library) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        DockTabCell(
+            label = "Library",
+            icon = MetrolistIcons.Filled.LibraryMusic,
+            selected = isLibrary,
+            compact = compact,
+            onClick = { onSelectRoot(RedesignRoute.Library) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -516,12 +520,21 @@ private fun DockTabCell(
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalSyncotubeChrome.current
-    val fg = if (selected) chrome.dockPillActiveContent else chrome.dockOnSurfaceMuted
+    val bg by animateColorAsState(
+        targetValue = if (selected) chrome.dockPillActive else Color.Transparent,
+        animationSpec = RedesignMotion.effectsTween(150),
+        label = "tabBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) chrome.dockPillActiveContent else chrome.dockOnSurfaceMuted,
+        animationSpec = RedesignMotion.effectsTween(150),
+        label = "tabFg",
+    )
     Row(
         modifier = modifier
             .fillMaxHeight()
             .clip(CircleShape)
-            .elasticPress(0.94f)
+            .background(bg)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -543,60 +556,3 @@ private fun DockTabCell(
  * Integrated segmented Player transport inside the single dark outer capsule.
  * Prev and Next are borderless segments; only Play/Pause carries the filled shape-morphing white pill.
  */
-@Composable
-private fun IntegratedPlayerTransport(
-    isPlaying: Boolean,
-    onTogglePlay: () -> Unit,
-    onSkipPrev: () -> Unit,
-    onSkipNext: () -> Unit,
-) {
-    val playRadius by animateDpAsState(
-        targetValue = if (isPlaying) 14.dp else 24.dp,
-        animationSpec = RedesignMotion.spatialSpring(),
-        label = "playShape",
-    )
-    Row(
-        modifier = Modifier.fillMaxSize().padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .elasticPress(0.90f)
-                .clickable(onClick = onSkipPrev),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(MetrolistIcons.Rounded.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(24.dp))
-        }
-        Box(
-            modifier = Modifier
-                .weight(1.12f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(playRadius))
-                .background(Color.White)
-                .elasticPress(0.94f)
-                .clickable(onClick = onTogglePlay),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (isPlaying) MetrolistIcons.Filled.Pause else MetrolistIcons.Filled.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = Color(0xFF141518),
-                modifier = Modifier.size(26.dp),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .elasticPress(0.90f)
-                .clickable(onClick = onSkipNext),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(MetrolistIcons.Filled.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(24.dp))
-        }
-    }
-}

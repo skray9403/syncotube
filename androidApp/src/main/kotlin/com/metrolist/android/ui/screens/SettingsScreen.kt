@@ -122,7 +122,7 @@ fun SettingsScreen(
     initialPage: SettingsPageId? = null,
 ) {
     val pageViewModels = rememberViewModelStoreProvider()
-    var currentPage by remember { mutableStateOf<SettingsPageId?>(null) }
+    var currentPage by remember { mutableStateOf<SettingsPageId?>(initialPage) }
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
@@ -363,6 +363,8 @@ fun SettingsScreen(
         val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
         if (fallback.resolveActivity(context.packageManager) != null) context.startActivity(fallback)
     }
+
+
 
     Box(Modifier.fillMaxSize()) {
         SharedSettingsScreen(
