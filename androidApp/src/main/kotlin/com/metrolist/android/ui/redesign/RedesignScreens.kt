@@ -101,6 +101,7 @@ import com.metrolist.android.playback.DownloadRequest
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.viewmodels.HistoryUiState
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.ArtistItem
@@ -473,7 +474,7 @@ private val RecommendedSectionKeywords = listOf(
     "quick picks", "recommended", "listen again", "mixed for you", "start radio", "forgotten favorites",
 )
 
-internal fun selectRecommendedSongs(sections: List<HomeViewModel.HomeSection>): List<SongItem> {
+internal fun selectRecommendedSongs(sections: List<HomeSection>): List<SongItem> {
     val preferred = sections.firstOrNull { section ->
         section.items.any { it is SongItem } &&
             RecommendedSectionKeywords.any { kw -> section.title.contains(kw, ignoreCase = true) }
@@ -1162,7 +1163,7 @@ fun RedesignPlayerScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(26.dp, edgeTreatment = BlurredEdgeTreatment.Clamp)
+                            Modifier.blur(26.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
                         } else Modifier
                     ),
             )
@@ -1426,7 +1427,7 @@ fun RedesignLyricsScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Clamp)
+                            Modifier.blur(20.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
                         } else Modifier
                     ),
             )
