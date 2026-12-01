@@ -59,4 +59,20 @@ class RedesignCorrectnessTest {
         assertEquals(1, res.size)
         assertEquals("Appearance", res.first().second.first().first)
     }
+
+    @Test
+    fun selectableDesignLanguages_containsOnlyMinimalThreePresets() {
+        assertEquals(
+            listOf(DesignLanguage.LITETUNE_RENDITION_I, DesignLanguage.SOMA_UI, DesignLanguage.BOP_UI),
+            selectableDesignLanguages,
+        )
+    }
+
+    @Test
+    fun computeSafeProgress_handlesZeroDurationAndClamps() {
+        assertEquals(0f, computeSafeProgress(5000L, 0L))
+        assertEquals(0f, computeSafeProgress(-100L, 1000L))
+        assertEquals(1f, computeSafeProgress(2000L, 1000L))
+        assertEquals(0.5f, computeSafeProgress(500L, 1000L))
+    }
 }
