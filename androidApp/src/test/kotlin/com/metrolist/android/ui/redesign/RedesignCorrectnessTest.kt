@@ -75,4 +75,20 @@ class RedesignCorrectnessTest {
         assertEquals(1f, computeSafeProgress(2000L, 1000L))
         assertEquals(0.5f, computeSafeProgress(500L, 1000L))
     }
+
+    @Test
+    fun compatibleSomaMotions_restrictsTurntableAndVinylMotions() {
+        assertFalse(SomaArtworkMotion.NEEDLE_DROP in compatibleSomaMotions(SomaArtworkPresentation.ALBUM_SLEEVE))
+        assertFalse(SomaArtworkMotion.VINYL_ROTATION in compatibleSomaMotions(SomaArtworkPresentation.FULL_BLEED))
+        assertTrue(SomaArtworkMotion.VINYL_ROTATION in compatibleSomaMotions(SomaArtworkPresentation.VINYL))
+        assertTrue(SomaArtworkMotion.MECHANICAL in compatibleSomaMotions(SomaArtworkPresentation.TURNTABLE))
+    }
+
+    @Test
+    fun resolveSomaArtwork_handlesEmptyAlbumsAndMissingSongSafely() {
+        val cfg = SomaPlayerVisualConfig(source = SomaArtworkSource.SELECTED_ALBUM, selectedAlbumId = "missing")
+        val desc = resolveSomaArtwork(song = null, albums = emptyList(), config = cfg)
+        assertEquals("No track", desc.title)
+        assertEquals(null, desc.imageUrl)
+    }
 }
