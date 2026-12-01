@@ -91,4 +91,12 @@ class RedesignCorrectnessTest {
         assertEquals("No track", desc.title)
         assertEquals(null, desc.imageUrl)
     }
+
+    @Test
+    fun computeHysteresisTab_respectsDeadZoneBeforeSwitching() {
+        assertEquals(0, computeHysteresisTab(u = 1.10f, currentTab = 0))
+        assertEquals(1, computeHysteresisTab(u = 1.15f, currentTab = 0))
+        assertEquals(1, computeHysteresisTab(u = 0.90f, currentTab = 1))
+        assertEquals(0, computeHysteresisTab(u = 0.85f, currentTab = 1))
+    }
 }
