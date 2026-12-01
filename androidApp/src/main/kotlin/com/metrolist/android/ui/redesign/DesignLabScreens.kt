@@ -116,6 +116,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+private val RecommendedSectionKeywords = listOf("quick picks", "listen again", "recommended", "speed dial")
+
+internal fun selectRecommendedSongs(sections: List<com.metrolist.shared.model.HomeSection>): List<SongItem> {
+    val preferred = sections.firstOrNull { section ->
+        section.items.any { it is SongItem } &&
+            RecommendedSectionKeywords.any { kw -> section.title.contains(kw, ignoreCase = true) }
+    } ?: sections.firstOrNull { it.items.any { item -> item is SongItem } }
+    return preferred?.items?.filterIsInstance<SongItem>().orEmpty().distinctBy { it.id }.take(8)
+}
+
 @Composable
 fun DesignLabHomeScreen(
     homeState: HomeViewModel.HomeUiState,
