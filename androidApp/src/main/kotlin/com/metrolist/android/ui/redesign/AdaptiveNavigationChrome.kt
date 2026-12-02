@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -84,10 +86,12 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -270,6 +274,7 @@ fun AdaptiveBottomChrome(
     centerTitle: String,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
+    onSearchSubmit: () -> Unit = {},
     isScrolled: Boolean,
     predictiveBackProgress: Float,
     currentSong: SongItem?,
@@ -451,6 +456,7 @@ fun AdaptiveBottomChrome(
                         centerTitle = centerTitle,
                         searchQuery = searchQuery,
                         onSearchQueryChange = onSearchQueryChange,
+                        onSearchSubmit = onSearchSubmit,
                         isScrolled = isScrolled && dockMode == NavDockMode.ROOT_TABS,
                         isDarkStage = isDarkStage,
                         predictiveBackProgress = predictiveBackProgress,
@@ -492,6 +498,7 @@ private fun ZeroSum3CapsuleMorphingBar(
     centerTitle: String,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
+    onSearchSubmit: () -> Unit,
     isScrolled: Boolean,
     isDarkStage: Boolean,
     predictiveBackProgress: Float,
@@ -634,6 +641,7 @@ private fun ZeroSum3CapsuleMorphingBar(
                                 )
                             }
                             NavDockMode.SEARCH -> {
+                                val focusManager = LocalFocusManager.current
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                                     if (searchQuery.isEmpty()) {
                                         Text("Search tracks, artists…", style = MaterialTheme.typography.bodyMedium, color = capFg.copy(alpha = 0.55f), maxLines = 1)
@@ -642,6 +650,13 @@ private fun ZeroSum3CapsuleMorphingBar(
                                         value = searchQuery,
                                         onValueChange = onSearchQueryChange,
                                         singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                        keyboardActions = KeyboardActions(
+                                            onSearch = {
+                                                onSearchSubmit()
+                                                focusManager.clearFocus()
+                                            },
+                                        ),
                                         textStyle = TextStyle(color = capFg, fontSize = 14.sp, fontWeight = FontWeight.Medium),
                                         cursorBrush = SolidColor(tokens.primary),
                                         modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),

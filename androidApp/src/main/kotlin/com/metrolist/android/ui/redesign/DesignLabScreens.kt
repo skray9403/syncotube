@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -304,7 +305,7 @@ fun DesignLabHomeScreen(
                                     imageUrl = item.thumbnail,
                                     label = item.title,
                                     modifier = Modifier.size(122.dp),
-                                    radius = tokens.cardRadius,
+                                    radius = (tokens.cardRadius - 10.dp).coerceAtLeast(4.dp),
                                 )
                                 Text(item.title, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val sub = when (item) {
@@ -599,18 +600,34 @@ internal fun DesignLabDownloadsScreen(
                             val pct = req.totalBytes?.takeIf { it > 0L }?.let { "${(req.downloadedBytes * 100L / it).coerceIn(0L, 100L)}%" } ?: "..."
                             Text(if (isPaused) "Paused" else "Downloading $pct", style = MaterialTheme.typography.bodySmall, color = tokens.onSurfaceVariant)
                         }
-                        Icon(
-                            if (isPaused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
-                            contentDescription = if (isPaused) "Resume" else "Pause",
-                            tint = tokens.primary,
-                            modifier = Modifier.size(28.dp).clickable { if (isPaused) onResumeDownload(req.song.id) else onPauseDownload(req.song.id) },
-                        )
-                        Icon(
-                            MetrolistIcons.Filled.Close,
-                            contentDescription = "Cancel",
-                            tint = tokens.onSurfaceVariant,
-                            modifier = Modifier.size(26.dp).clickable { onCancelDownload(req.song) },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable { if (isPaused) onResumeDownload(req.song.id) else onPauseDownload(req.song.id) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (isPaused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                                contentDescription = if (isPaused) "Resume" else "Pause",
+                                tint = tokens.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable { onCancelDownload(req.song) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                MetrolistIcons.Filled.Close,
+                                contentDescription = "Cancel",
+                                tint = tokens.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1162,7 +1179,12 @@ fun DesignLabLyricsScreen(
             }
 
             if (isLoading && validSynced.isEmpty() && staticLines.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = headTextColor) }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(color = headTextColor)
+                        Text("Loading lyrics…", style = MaterialTheme.typography.bodyMedium, color = headTextColor.copy(alpha = 0.78f))
+                    }
+                }
             } else if (validSynced.isNotEmpty()) {
                 val posSec = positionMs / 1000.0
                 val listMod = if (backgroundStyle == LyricsBackgroundStyle.BOP_DOT_GRID) {
@@ -1226,8 +1248,12 @@ fun DesignLabLyricsScreen(
                     }
                 }
             } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No lyrics available", style = MaterialTheme.typography.titleMedium, color = headTextColor.copy(alpha = 0.7f))
+                Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("No lyrics found for this track", style = MaterialTheme.typography.titleMedium, color = headTextColor.copy(alpha = 0.85f))
+                        Text("Synced and plain lyrics aren't available from providers right now.", style = MaterialTheme.typography.bodySmall, color = headTextColor.copy(alpha = 0.62f))
+                        FilledTonalButton(onClick = onBack) { Text("Back to player") }
+                    }
                 }
             }
         }
@@ -1371,10 +1397,12 @@ private fun StudioChoiceRow(label: String, options: List<String>, selectedIndex:
                 val active = idx == selectedIndex
                 Box(
                     modifier = Modifier
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (active) tokens.primaryContainer else tokens.surfaceHigh)
                         .clickable { onSelect(idx) }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(opt, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, color = if (active) tokens.onPrimaryContainer else tokens.onSurface)
                 }
@@ -1404,8 +1432,9 @@ private fun ElapsedTimeRow(
     textColor: Color,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(formatDesignLabMs((durationMs * progressProvider()).toLong()), style = MaterialTheme.typography.labelSmall, color = textColor)
-        Text(formatDesignLabMs(durationMs), style = MaterialTheme.typography.labelSmall, color = textColor)
+        val tnumStyle = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+        Text(formatDesignLabMs((durationMs * progressProvider()).toLong()), style = tnumStyle, color = textColor)
+        Text(formatDesignLabMs(durationMs), style = tnumStyle, color = textColor)
     }
 }
 

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -511,11 +512,27 @@ fun SomaPlayerCustomizationPanel(
         }
         Surface(color = tokens.surface, shape = RoundedCornerShape(22.dp), tonalElevation = 1.dp) {
             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                var previewPlaying by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("LIVE PREVIEW", color = tokens.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(config.motion.label, color = tokens.primary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (previewPlaying) tokens.primaryContainer else tokens.surfaceHigh)
+                            .clickable { previewPlaying = !previewPlaying }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (previewPlaying) "${config.motion.label} · Playing" else "${config.motion.label} · Tap to preview",
+                            color = if (previewPlaying) tokens.onPrimaryContainer else tokens.primary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
-                SomaArtworkStage(song, albums, configState, isPlaying = true, accentPrimary = accentPrimary, accentSecondary = accentSecondary)
+                SomaArtworkStage(song, albums, configState, isPlaying = previewPlaying, accentPrimary = accentPrimary, accentSecondary = accentSecondary)
             }
         }
         val availableSources = if (albums.isEmpty()) {
@@ -595,10 +612,13 @@ private fun SomaChoiceGroup(label: String, choices: List<String>, selected: Stri
             choices.forEach { choice ->
                 val active = choice == selected
                 Box(
-                    Modifier.clip(RoundedCornerShape(14.dp))
+                    Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(if (active) tokens.primaryContainer else tokens.surfaceHigh)
                         .clickable { onSelect(choice) }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(choice, color = if (active) tokens.onPrimaryContainer else tokens.onSurface, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
                 }

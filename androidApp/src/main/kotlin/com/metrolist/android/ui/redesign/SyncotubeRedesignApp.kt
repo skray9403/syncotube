@@ -487,7 +487,7 @@ fun SyncotubeRedesignApp(
                 val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val navBarBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-                if (prefs.gradientMode == GradientMode.MOTION && prefs.activeLanguage != DesignLanguage.BOP_UI) {
+                if (prefs.gradientMode == GradientMode.MOTION && prefs.activeLanguage != DesignLanguage.BOP_UI && playerExpand.value < 0.98f && topRoute != DesignLabRoute.Lyrics) {
                     MotionAlbumGradientBackground(albumPrimary, albumSecondary, tokens.background, fullBleed = false, isPlaying = playbackMeta.isPlaying)
                 } else {
                     StaticAlbumGradientBackground(
@@ -813,6 +813,9 @@ fun SyncotubeRedesignApp(
                         searchVm.shared.searchQuery(it)
                         if (it.isNotBlank()) searchVm.shared.search(recordSearchHistory = false)
                     },
+                    onSearchSubmit = {
+                        if (searchState.query.isNotBlank()) searchVm.shared.search(recordSearchHistory = true)
+                    },
                     isScrolled = isScrolled,
                     predictiveBackProgress = predictiveBackProgress,
                     currentSong = currentSong,
@@ -905,11 +908,12 @@ fun SyncotubeRedesignApp(
                 }
 
                 // Toast Pill
+                val toastBottomClearance = if (currentSong != null && playerExpand.value < 0.25f) 144.dp else 80.dp
                 AnimatedVisibility(
                     visible = toastMsg != null,
                     enter = fadeIn() + slideInVertically { it / 2 },
                     exit = fadeOut() + slideOutVertically { it / 2 },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = navBarBottomDp + toastBottomClearance),
                 ) {
                     Surface(shape = CircleShape, color = tokens.onBackground, shadowElevation = 6.dp) {
                         Text(
