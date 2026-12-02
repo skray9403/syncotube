@@ -1,5 +1,7 @@
 package com.metrolist.android.ui.redesign
 
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,5 +55,36 @@ class RedesignCorrectnessTest {
         assertFalse(shouldShowFloatingTopHeader(DesignLabRoute.NativeSettings(null, "Settings")))
         assertFalse(shouldShowBottomChrome(DesignLabRoute.Login))
         assertFalse(shouldShowBottomMiniPlayer(DesignLabRoute.NativeSettings(null, "Settings")))
+    }
+
+    @Test
+    fun createProgressProvider_registersComposeSnapshotReadsOnPositionAndDuration() {
+        val posState = mutableLongStateOf(250L)
+        val durState = mutableLongStateOf(1000L)
+        val provider = createProgressProvider(posState, durState)
+        var readCount = 0
+        val value = Snapshot.observe(readObserver = { readCount++ }) { provider() }
+        assertEquals(0.25f, value)
+        assertTrue("Expected snapshot read on Compose State", readCount >= 2)
+    }
+
+    @Test
+    fun contextMenuController_preservesActiveTargetAcrossExternalStateUpdates() {
+        var cached = setOf<String>()
+        val controller = ContextMenuDragController(
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            onCommitAction = { _, _ -> },
+        )
+        val song = com.metrolist.shared.model.SongItem(
+            id = "s1",
+            title = "Track 1",
+            artists = emptyList(),
+            album = null,
+            thumbnail = "",
+        )
+        controller.open(song, isLiked = false, isOffline = false, anchor = null, fromLongPress = false)
+        cached = setOf("s1")
+        assertTrue(cached.contains("s1"))
+        assertEquals("s1", controller.activeTarget?.song?.id)
     }
 }

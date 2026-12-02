@@ -211,11 +211,14 @@ fun SyncotubeRedesignApp(
     LaunchedEffect(historyVm) { historyVm.loadHistory() }
 
     // Isolate positionMs from root recomposition: only metadata changes recompose the root!
+    // Keep State<Long> holders without delegating `.value` here so snapshot reads stay in leaf/draw scopes.
     val playbackMeta by remember(playbackController) {
         playbackController.state.map { it.toMetaState() }.distinctUntilChanged()
     }.collectAsState(initial = PlaybackMetaState())
-    val progressProvider = remember(playerConnection) {
-        { computeSafeProgress(playerConnection.currentPosition.value, playerConnection.duration.value) }
+    val positionState = playerConnection.currentPosition.collectAsState()
+    val durationState = playerConnection.duration.collectAsState()
+    val progressProvider = remember(positionState, durationState) {
+        createProgressProvider(positionState, durationState)
     }
     val volume by playbackController.playbackVolume.collectAsState(initial = 0.7f)
 
@@ -277,7 +280,8 @@ fun SyncotubeRedesignApp(
         scope.launch { pagerState.animateScrollToPage(index.coerceIn(0, 2), animationSpec = tabNoBounceSpring) }
     }
 
-    val menuController = remember(scope, cachedSongIds) {
+    val latestCachedSongIds by rememberUpdatedState(cachedSongIds)
+    val menuController = remember(scope) {
         ContextMenuDragController(scope) { actionId, song ->
             when (actionId) {
                 "play_next" -> {
@@ -303,7 +307,7 @@ fun SyncotubeRedesignApp(
                     }
                 }
                 "toggle_download" -> {
-                    val offline = song.isAvailableOffline(cachedSongIds)
+                    val offline = song.isAvailableOffline(latestCachedSongIds)
                     scope.launch {
                         if (offline) {
                             downloadManager.removeDownload(song)

@@ -3,6 +3,7 @@ package com.metrolist.android.ui.redesign
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,11 @@ fun computeSafeProgress(positionMs: Long, durationMs: Long): Float {
     if (durationMs <= 0L) return 0f
     return (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
 }
+
+fun createProgressProvider(
+    positionState: State<Long>,
+    durationState: State<Long>,
+): () -> Float = { computeSafeProgress(positionState.value, durationState.value) }
 
 @Stable
 class DesignLabPreferences(context: Context) {

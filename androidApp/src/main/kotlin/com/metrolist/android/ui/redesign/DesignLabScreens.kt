@@ -1010,10 +1010,7 @@ fun DesignLabPlayerScreen(
 
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SelectedProgressScrubber(style = progressStyle, progressProvider = progressProvider, onProgressChange = onSeek)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatDesignLabMs((durationMs * progressProvider()).toLong()), style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceVariant)
-                        Text(formatDesignLabMs(durationMs), style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceVariant)
-                    }
+                    ElapsedTimeRow(durationMs = durationMs, progressProvider = progressProvider, textColor = tokens.onSurfaceVariant)
                 }
 
                 if (language.playerChoreography == PlayerChoreography.BOP_VINYL_KEYCAP) {
@@ -1397,6 +1394,18 @@ private fun StudioSwitchCard(title: String, subtitle: String, checked: Boolean, 
             }
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
+    }
+}
+
+@Composable
+private fun ElapsedTimeRow(
+    durationMs: Long,
+    progressProvider: () -> Float,
+    textColor: Color,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatDesignLabMs((durationMs * progressProvider()).toLong()), style = MaterialTheme.typography.labelSmall, color = textColor)
+        Text(formatDesignLabMs(durationMs), style = MaterialTheme.typography.labelSmall, color = textColor)
     }
 }
 
