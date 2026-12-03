@@ -5,10 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -156,6 +158,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PearMotionDemo() {
     val context = LocalContext.current
@@ -215,8 +218,11 @@ private fun PearMotionDemo() {
     }
 
     MaterialTheme(colorScheme = scheme, typography = Typography()) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF171821))) {
-            HomeLibraryScreen(
+        SharedTransitionLayout {
+            Box(Modifier.fillMaxSize().background(Color(0xFF171821))) {
+                HomeLibraryScreen(
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    playerOpen = playerOpen,
                 selectedTab = rootTab,
                 filter = libraryFilter,
                 onFilter = { libraryFilter = it },
@@ -228,12 +234,21 @@ private fun PearMotionDemo() {
                 onSearch = { searchDialog = true },
             )
 
-            AnimatedVisibility(
-                visible = playerOpen,
-                enter = fadeIn(tween(220)) + slideInVertically { it / 8 },
-                exit = fadeOut(tween(180)) + slideOutVertically { it / 8 },
-            ) {
-                NowPlayingDemo(
+                AnimatedVisibility(
+                    visible = playerOpen,
+                    enter = fadeIn(tween(120)),
+                    exit = fadeOut(tween(100)),
+                ) {
+                    val playerBoundsModifier = with(this@SharedTransitionLayout) {
+                        Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(key = "player-container"),
+                            animatedVisibilityScope = this@AnimatedVisibility,
+                            boundsTransform = { _, _ -> MotionTokens.playerBounds },
+                        )
+                    }
+                    NowPlayingDemo(
+                        modifier = playerBoundsModifier,
+                        sharedTransitionScope = this@SharedTransitionLayout,
                     panel = panel,
                     onPanel = { panel = it },
                     fullLyrics = fullLyrics,
@@ -276,13 +291,17 @@ private fun PearMotionDemo() {
                         TextButton(onClick = { searchDialog = false }) { Text("Close") }
                     },
                 )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun HomeLibraryScreen(
+    sharedTransitionScope: SharedTransitionScope,
+    playerOpen: Boolean,
     selectedTab: Int,
     filter: Int,
     onFilter: (Int) -> Unit,
@@ -367,23 +386,53 @@ private fun HomeLibraryScreen(
             }
         }
 
-        MiniPlayerCard(onClick = onOpenPlayer)
+        AnimatedVisibility(
+            visible = !playerOpen,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(100)),
+        ) {
+            MiniPlayerCard(
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = this@AnimatedVisibility,
+                onClick = onOpenPlayer,
+            )
+        }
         Spacer(Modifier.height(12.dp))
         MorphingDock(selectedIndex = selectedTab, onSelect = onRootTab, onSearch = onSearch)
         Spacer(Modifier.height(8.dp))
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun MiniPlayerCard(onClick: () -> Unit) {
+private fun MiniPlayerCard(
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onClick: () -> Unit,
+) {
+    val containerModifier = with(sharedTransitionScope) {
+        Modifier.sharedBounds(
+            sharedContentState = rememberSharedContentState(key = "player-container"),
+            animatedVisibilityScope = animatedVisibilityScope,
+            boundsTransform = { _, _ -> MotionTokens.playerBounds },
+        )
+    }
+    val artworkModifier = with(sharedTransitionScope) {
+        Modifier.sharedElement(
+            sharedContentState = rememberSharedContentState(key = "demo-album-art"),
+            animatedVisibilityScope = animatedVisibilityScope,
+            boundsTransform = { _, _ -> MotionTokens.playerBounds },
+        )
+    }
+
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(containerModifier),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         shape = RoundedCornerShape(22.dp),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            SunsetThumb(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
+            SunsetThumb(artworkModifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Golden Hour", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -509,6 +558,8 @@ private fun DockTab(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun NowPlayingDemo(
+    modifier: Modifier,
+    sharedTransitionScope: SharedTransitionScope,
     panel: PlayerMode,
     onPanel: (PlayerMode) -> Unit,
     fullLyrics: Boolean,
@@ -534,7 +585,7 @@ private fun NowPlayingDemo(
     val offsetY = remember { Animatable(0f) }
     val dismissDistancePx = with(LocalDensity.current) { MotionTokens.dismissDistance.toPx() }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
         SunsetArtwork(
             Modifier
                 .fillMaxSize()
@@ -587,20 +638,21 @@ private fun NowPlayingDemo(
             }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                SharedTransitionLayout {
-                    AnimatedContent(
-                        targetState = panel,
-                        transitionSpec = {
-                            fadeIn(MotionTokens.panelEnter) togetherWith fadeOut(MotionTokens.panelExit)
-                        },
-                        label = "playerPanel",
-                    ) { targetPanel ->
-                        val art = Modifier.sharedElement(
-                            rememberSharedContentState("demo-album-art"),
+                AnimatedContent(
+                    targetState = panel,
+                    transitionSpec = {
+                        fadeIn(MotionTokens.panelEnter) togetherWith fadeOut(MotionTokens.panelExit)
+                    },
+                    label = "playerPanel",
+                ) { targetPanel ->
+                    val art = with(sharedTransitionScope) {
+                        Modifier.sharedElement(
+                            rememberSharedContentState(key = "demo-album-art"),
                             animatedVisibilityScope = this@AnimatedContent,
                             boundsTransform = { _, _ -> MotionTokens.playerBounds },
                         )
-                        when (targetPanel) {
+                    }
+                    when (targetPanel) {
                             PlayerMode.Artwork -> ArtworkPanel(
                                 artModifier = art,
                                 favorite = favorite,
@@ -619,9 +671,9 @@ private fun NowPlayingDemo(
                                 onFavorite = onFavorite,
                             )
                             PlayerMode.Queue -> QueuePanel(artModifier = art)
-                        }
                     }
                 }
+
             }
 
             AnimatedVisibility(
