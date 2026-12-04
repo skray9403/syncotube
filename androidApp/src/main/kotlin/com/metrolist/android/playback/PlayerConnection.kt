@@ -935,18 +935,14 @@ class PlayerConnection(
     override fun togglePlayPause() {
         if (deferUntilConnected { togglePlayPause() }) return
         val action =
-            if (_castState.value.takeIf { it.isConnected }?.isPlaying
-                ?: (musicService?.player?.wantsPlayback == true)
-            ) {
+            if (musicService?.player?.wantsPlayback == true) {
                 DcPlaybackAction.PAUSE
             } else {
                 DcPlaybackAction.PLAY
             }
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action), expectedQueue = _queueSnapshot.value)) return
         val service = musicService ?: return
-        if (_castState.value.isConnected) {
-            service.toggleCastPlayback()
-        } else if (service.player.wantsPlayback) {
+        if (service.player.wantsPlayback) {
             service.player.pause()
         } else if (service.player.retryPendingQueuePlayback()) {
             return
@@ -1026,7 +1022,7 @@ class PlayerConnection(
         if (deferUntilConnected { skipToNextInternal(local, expectedSongId) }) return
         val player = musicService?.player ?: return
         if (expectedSongId != null && player.currentSong.value?.id != expectedSongId) return
-        val resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback
+        val resumePlayback = if (local) localSongChangeStartsPlayback() else player.wantsPlayback
         if (musicService?.extendPlaylistBeforeSkip(resumePlayback) == true) return
         val mode = _repeatMode.value
         val index = player.currentMediaItemIndex.value
@@ -1048,7 +1044,7 @@ class PlayerConnection(
         val player = musicService?.player ?: return
         player.skipToPrevious(
             repeatAll = _repeatMode.value == Player.REPEAT_MODE_ALL,
-            resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback,
+            resumePlayback = if (local) localSongChangeStartsPlayback() else player.wantsPlayback,
         )
     }
 

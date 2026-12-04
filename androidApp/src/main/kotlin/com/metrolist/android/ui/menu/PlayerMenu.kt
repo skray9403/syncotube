@@ -92,8 +92,6 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.rememberModalSheetState
-import com.metrolist.shared.ui.equalizer.EqualizerDialog
-import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.albumNavigationMenuAction
@@ -161,39 +159,6 @@ fun PlayerMenu(
     val menuSheetState = rememberModalSheetState()
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
-    if (showEqualizer) {
-        EqualizerDialog(
-            onDismiss = onDismiss,
-            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
-            onOpenSystemEqualizer = {
-                if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
-                        systemEqualizerLauncher.launch(it)
-                    }
-                ) {
-                    Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
-                }
-            },
-            metroEqContent = { close, searchAutoEq ->
-                MetroEqSheet(
-                    onDismiss = close,
-                    varispeed = Settings.shared.varispeed,
-                    rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
-                    initialAutoEqSearch = searchAutoEq,
-                ) { onBack ->
-                    TempoPitchControls(
-                        speed = playbackSpeed,
-                        pitch = playbackPitch,
-                        onSpeedChange = onPlaybackSpeedChange,
-                        onPitchChange = onPlaybackPitchChange,
-                        speedEnabled = true,
-                        varispeed = Settings.shared.varispeed,
-                        onDone = onBack,
-                    )
-                }
-            },
-        )
-        return
-    }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
     val isDisliked = currentSong?.id?.let { SongLikeState.isDisliked(it) } ?: false

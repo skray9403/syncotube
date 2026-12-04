@@ -278,7 +278,6 @@ class App :
         if (hadLegacyInstallationAtStartup) Settings.shared.migrateLegacyV13AccountSettings()
         setPlaybackServicesEnabled(onboardingManager.isComplete)
         migrateTelemetryConsent()
-        EqualizerProfiles.ensureDefaultProfile()
 
         if (onboardingManager.isComplete) SentryManager.initialize(this)
 

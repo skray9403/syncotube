@@ -144,10 +144,6 @@ class AndroidPlaybackController(
         connection.stopCastDiscovery()
     }
 
-    override fun castTo(device: CastDevice) {
-        connection.castTo(device)
-    }
-
     override fun disconnectCast() {
         connection.disconnectCast()
     }
