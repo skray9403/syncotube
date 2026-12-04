@@ -159,7 +159,7 @@ fun SharedIntegrationsScreen(
             externalPages = if (host.includeSocialIntegrations) setOf(SettingsPageId.LISTEN_TOGETHER) else emptySet(),
             onOpenPage = { page ->
                 when (page) {
-                    SettingsPageId.LISTEN_TOGETHER -> if (host.includeSocialIntegrations) host.onOpenListenTogether?.invoke() ?: run { showListenTogether = true }
+                    SettingsPageId.LISTEN_TOGETHER -> if (host.includeSocialIntegrations) host.onOpenListenTogether?.invoke()
                     else -> Unit
                 }
             },

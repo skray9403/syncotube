@@ -230,7 +230,8 @@ internal class MobilePlayerPlatform(
                     onAltShare = { viewModel.copySongLink() },
                     isPlayerMenu = true,
                     onShowDetails = onShowSongDetails,
-                    additionalActions = extraActions + emptyList<com.metrolist.shared.ui.menu.MenuAction>() +
+                    additionalActions =
+                        extraActions +
                             listOfNotNull(
                                 tempoPitchMenuAction(varispeed = Settings.shared.varispeed) { showTempoPitch = true },
                                 playerSession?.takeUnless { isGuest }?.let {
