@@ -2473,4 +2473,4 @@ val LocalImmersiveContent = staticCompositionLocalOf<MutableState<Boolean>> { mu
 
 // The local intent stays true while buffering, and a Cast session holds the install even while paused because installing ends it.
 private fun PlayerConnection.playbackActive() =
-    combine(wantsPlaybackState, isPlaying, castState) { wants, playing, cast -> wants || playing || cast.isConnected }
+    combine(wantsPlaybackState, isPlaying) { wants, playing -> wants || playing }

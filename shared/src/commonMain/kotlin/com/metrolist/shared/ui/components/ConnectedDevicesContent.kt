@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.deviceconnect.DcSyncState
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
@@ -93,7 +92,6 @@ fun ConnectedDevicesContent(
     val activePeer = peers.firstOrNull { it.id == syncState.targetId && it.id != deviceState?.localDeviceId }
     val availablePeers = peers.filterNot { it.id == activePeer?.id }
     val empty = activeCast == null && activePeer == null && availableCast.isEmpty() && availablePeers.isEmpty()
-    val connectingLabel = stringResource(Res.string.scrobble_connecting)
     Column(
         modifier.fillMaxWidth().verticalScrollWithDrag(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -138,25 +136,6 @@ fun ConnectedDevicesContent(
             } else {
                 val count = (if (activeCast != null) 1 else 0) + (if (activePeer != null) 1 else 0)
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    activeCast?.let { device ->
-                        ConnectedDeviceRow(
-                            name = device.name,
-                            subtitle =
-                                if (castState.status ==
-                                    CastConnectionStatus.CONNECTING
-                                ) {
-                                    connectingLabel
-                                } else {
-                                    protocolName(device.protocol)
-                                },
-                            icon = MetrolistIcons.Outlined.Cast,
-                            index = 0,
-                            count = count,
-                            onClick = onDisconnectCast,
-                            connected = true,
-                            connecting = castState.status == CastConnectionStatus.CONNECTING,
-                        )
-                    }
                     activePeer?.let { peer ->
                         ConnectedDeviceRow(
                             name = peer.name,
@@ -180,36 +159,21 @@ fun ConnectedDevicesContent(
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    val count = availableCast.size + availablePeers.size
-                    availableCast.forEachIndexed { index, device ->
-                        ConnectedDeviceRow(
-                            device.name,
-                            protocolName(device.protocol),
-                            MetrolistIcons.Outlined.Cast,
-                            index,
-                            count,
-                            enabled = castState.status != CastConnectionStatus.CONNECTING,
-                            onClick = { onDeviceClick(device) },
-                        )
-                    }
+                    val count = availablePeers.size
                     availablePeers.forEachIndexed { index, peer ->
                         ConnectedDeviceRow(
                             peer.name,
                             stringResource(Res.string.app_name),
                             MetrolistIcons.Outlined.Devices,
-                            index + availableCast.size,
+                            index,
                             count,
-                            enabled = !castState.isConnected && castState.status != CastConnectionStatus.CONNECTING,
+                            enabled = true,
                             onClick = { onTransferTo(peer.id) },
                         )
                     }
                 }
             }
         }
-        castState.error
-            ?.takeIf {
-                Settings.shared.castEnabled
-            }?.let { Text(stringResource(it.stringResource), color = MaterialTheme.colorScheme.error) }
         if (syncState.error != null || syncState.controllerIds.isNotEmpty()) DeviceConnectPlaybackStatus(syncState)
         if (deviceState != null) {
             val pairedDevices = deviceState.pairedDevices

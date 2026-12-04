@@ -104,7 +104,6 @@ internal fun MobileItemMenu(
     database: MusicDatabase,
     playbackController: PlaybackController,
     playerSession: PlayerSession,
-    listenTogetherManager: ListenTogetherManager,
     downloadedSongIds: Set<String>,
     onDownloadSong: (SongItem) -> Unit,
     onRemoveDownloads: (List<String>) -> Unit,
@@ -126,9 +125,7 @@ internal fun MobileItemMenu(
         BuiltinPlaylistMenu(item, database, onDismiss)
         return
     }
-    val inRoom by listenTogetherManager.isInRoom.collectAsState()
-    val role by listenTogetherManager.role.collectAsState()
-    val isGuest = inRoom && role == ListenTogetherRoomRole.GUEST
+    val isGuest = false
     when (item) {
         is SongItem, is EpisodeItem -> {
             val song = rememberSongWithAlbum(item as? SongItem ?: (item as EpisodeItem).toSongItem())
@@ -164,7 +161,7 @@ internal fun MobileItemMenu(
                                 song.artists.firstOrNull { it.id != null }?.let { artist ->
                                     { BlockedContent.blockArtist(artist) }
                                 },
-                            onSuggestToHost = { listenTogetherManager.suggestTrack(song) },
+                            onSuggestToHost = {},
                             downloadState =
                                 if (song.id in
                                     downloadedSongIds

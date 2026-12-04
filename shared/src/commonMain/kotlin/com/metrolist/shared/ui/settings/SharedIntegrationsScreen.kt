@@ -76,7 +76,6 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
-import com.metrolist.shared.ui.mobile.MobileListenTogetherScreen
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.wholeSecondPosition
 import com.metrolist.shared.utils.MetrolistClock
@@ -99,7 +98,6 @@ data class SharedIntegrationsHost(
     val onDiscordSettingsChanged: () -> Unit = {},
     val includeSocialIntegrations: Boolean = true,
     val deviceConnect: DeviceConnectSettingsHost? = null,
-    val listenTogetherManager: ListenTogetherManager? = null,
     val onOpenListenTogether: (() -> Unit)? = null,
     val onOpenUrl: (String) -> Unit = {},
     val onCopyText: (String, String) -> Unit = { _, _ -> },
@@ -148,20 +146,6 @@ fun SharedIntegrationsScreen(
         }
     }
 
-    var showListenTogether by remember { mutableStateOf(host.initialPage == SettingsPageId.LISTEN_TOGETHER) }
-    if (showListenTogether && host.listenTogetherManager != null) {
-        NavigationBackHandler(onBack = { showListenTogether = false })
-        MobileListenTogetherScreen(
-            manager = host.listenTogetherManager,
-            onBack = { showListenTogether = false },
-            onCopyText = host.onCopyText,
-            onShareText = host.onShareText,
-            onMessage = host.onMessage,
-            bottomInset = host.bottomContentPadding,
-            initialSettings = true,
-        )
-        return
-    }
 
     val discordPresenceStrings = rememberDiscordPresenceStrings()
     val settingsHost =
@@ -722,7 +706,7 @@ private fun buildIntegrationsRegistry(
     }
 
     host.deviceConnect?.let { builder.deviceConnectPage(it) }
-    if (host.listenTogetherManager != null || host.onOpenListenTogether != null) {
+    if (host.onOpenListenTogether != null) {
         builder.customPage(
             SettingsPageId.LISTEN_TOGETHER,
             stringResource(Res.string.listen_together),
@@ -752,7 +736,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.LAST_FM,
             SettingsPageId.LISTEN_BRAINZ,
             SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
-            SettingsPageId.LISTEN_TOGETHER.takeIf { host.listenTogetherManager != null || host.onOpenListenTogether != null },
+            SettingsPageId.LISTEN_TOGETHER.takeIf { host.onOpenListenTogether != null },
         ).toTypedArray(),
     )
     return builder.build()

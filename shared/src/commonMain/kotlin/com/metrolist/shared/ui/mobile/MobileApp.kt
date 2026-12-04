@@ -307,7 +307,6 @@ import kotlin.time.Instant
 fun MobileApp(
     database: MusicDatabase,
     playbackController: PlaybackController,
-    listenTogetherManager: ListenTogetherManager,
     playerServices: PlayerPlatformServices,
     lyricsShareAction: @Composable (PlayerViewModel) -> ((String) -> Unit)?,
     onExportStatistics: suspend (ImageBitmap) -> Boolean,
@@ -345,7 +344,6 @@ fun MobileApp(
     var playerSheetCoversSnackbars by remember { mutableStateOf(false) }
     HiddenHomeItemsSnackbar(snackbarHostState)
     UnavailableSongSnackbar(snackbarHostState)
-    ListenTogetherGlobalEvents(listenTogetherManager) { snackbarHostState.showSnackbar(it) }
     val onSwipeFeedback: (String) -> Unit = { message ->
         snackbarHostState.currentSnackbarData?.dismiss()
         scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
@@ -402,9 +400,7 @@ fun MobileApp(
     val playerState by remember(playbackController) {
         playbackController.state.map { it.copy(positionMs = 0L, bufferedPositionMs = 0L) }.distinctUntilChanged()
     }.collectAsState(initial = playbackController.state.value.copy(positionMs = 0L, bufferedPositionMs = 0L))
-    val listenTogetherRole by listenTogetherManager.role.collectAsState()
-    val inListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
-    val isListenTogetherGuest = inListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
+    val isListenTogetherGuest = false
     val homeListState = rememberLazyListState()
     val visibleTabRoutes =
         buildList {
@@ -1329,16 +1325,7 @@ fun MobileApp(
                             }
 
                             is MobileRoute.ListenTogether -> {
-                                MobileListenTogetherScreen(
-                                    manager = listenTogetherManager,
-                                    initialRoomCode = route.initialRoomCode,
-                                    initialBlockedUsers = route.initialBlockedUsers,
-                                    onBack = ::back,
-                                    onCopyText = { _, text -> scope.launch { clipboard.setText(text) } },
-                                    onShareText = playerServices::shareText,
-                                    onMessage = onSwipeFeedback,
-                                    bottomInset = padding.calculateBottomPadding(),
-                                )
+                                LaunchedEffect(Unit) { back() }
                             }
 
                             MobileRoute.Integrations -> {
@@ -1360,7 +1347,6 @@ fun MobileApp(
                                                     )
                                                 },
                                             onMessage = onSwipeFeedback,
-                                            listenTogetherManager = listenTogetherManager,
                                             onCopyText = { _, text -> scope.launch { clipboard.setText(text) } },
                                             onShareText = playerServices::shareText,
                                             onStartDiscordLogin = { session ->
@@ -1852,7 +1838,6 @@ fun MobileApp(
                     database = database,
                     playbackController = playbackController,
                     playerSession = playerSession,
-                    listenTogetherManager = listenTogetherManager,
                     downloadedSongIds = downloadedSongIds,
                     onDownloadSong = { song -> downloadSongs(listOf(song)) },
                     onRemoveDownloads = removeDownloads,
@@ -2046,7 +2031,6 @@ fun MobileApp(
                             database,
                             downloadSongs,
                             removeDownloads,
-                            listenTogetherManager,
                             touchExplorationEnabled,
                             lyricsShareAction,
                         ) {
@@ -2055,7 +2039,6 @@ fun MobileApp(
                                 downloadSongs,
                                 removeDownloads,
                                 playlistWorkflow::select,
-                                listenTogetherManager,
                                 touchExplorationEnabled,
                                 lyricsShareAction,
                             )

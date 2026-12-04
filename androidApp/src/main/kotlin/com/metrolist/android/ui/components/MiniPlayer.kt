@@ -210,7 +210,7 @@ fun MiniPlayer(
 
     val duration by playerConnection.duration.collectAsState(initial = 0L)
     val playbackSpeed by playerConnection.playbackSpeedFlow.collectPlaybackDisplayState(progressActive) { it }
-    val isCasting by playerConnection.castState.collectPlaybackDisplayState(progressActive) { it.isConnected }
+    val isCasting = false
     val isCastingOrNectar = isCasting || nectarSession.activePeer != null
     val interpolationSpeed = if (isCastingOrNectar) 1f else playbackSpeed
     val isProgressAnimating = progressActive && duration > 0L && isPlaying && !isPlaybackLoading

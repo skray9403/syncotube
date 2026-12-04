@@ -52,12 +52,7 @@ fun PlayerDeviceConnectSheet(
     onNavigateToIntegrations: () -> Unit,
 ) {
     val playerConnection = LocalPlayerConnection.current
-    val castDevices =
-        playerConnection
-            ?.castDevices
-            ?.collectAsState()
-            ?.value
-            .orEmpty()
+    val castDevices = emptyList<Any>()
     LifecycleStartEffect(playerConnection, Settings.shared.castEnabled) {
         if (Settings.shared.castEnabled) playerConnection?.startCastDiscovery()
         onStopOrDispose { playerConnection?.stopCastDiscovery() }
@@ -161,7 +156,7 @@ fun PlayerDeviceConnectSheet(
             ConnectedDevicesContent(
                 modifier = Modifier.weight(1f),
                 devices = castDevices,
-                onDeviceClick = { playerConnection?.castTo(it) },
+                onDeviceClick = {},
                 onDisconnectCast = { playerConnection?.disconnectCast() },
                 deviceState = state,
                 syncState = playbackState,

@@ -188,7 +188,6 @@ class YouTubeUrlParsingTest {
             for (path in listOf("party?r=ROOM1234", "listen?code=ROOM1234")) {
                 val url = "https://$host/$path"
                 assertNull(extractListenTogetherRoomCode(url), url)
-                assertNull(parseListenTogetherInvitation(url), url)
                 assertNull(resolveMobileDeepLink(url), url)
             }
         }

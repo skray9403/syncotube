@@ -67,7 +67,6 @@ internal class MobilePlayerPlatform(
     private val onDownloadSongs: (List<SongItem>) -> Unit,
     private val onRemoveDownloads: (List<String>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
-    private val listenTogether: ListenTogetherManager,
     private val touchExplorationEnabled: Boolean,
     private val shareLyrics: @Composable (PlayerViewModel) -> ((String) -> Unit)?,
 ) : PlayerPlatform {
@@ -78,11 +77,7 @@ internal class MobilePlayerPlatform(
     override val supportsCasting = false
 
     @Composable
-    override fun isListenTogetherGuest(): Boolean {
-        val inRoom by listenTogether.isInRoom.collectAsState()
-        val role by listenTogether.role.collectAsState()
-        return inRoom && role == ListenTogetherRoomRole.GUEST
-    }
+    override fun isListenTogetherGuest(): Boolean = false
 
     @Composable
     override fun isDeviceConnectActive() = false
@@ -159,42 +154,10 @@ internal class MobilePlayerPlatform(
         val isGuest = isListenTogetherGuest()
         val controller = LocalPlaybackController.current
         val playbackState by controller.state.collectAsState()
-        val inRoom by listenTogether.isInRoom.collectAsState()
+        val inRoom = false
         val scope = rememberCoroutineScope()
         val menuSheetState = rememberModalSheetState()
-        var showEqualizer by remember { mutableStateOf(false) }
         var showTempoPitch by remember { mutableStateOf(false) }
-        if (showEqualizer) {
-            EqualizerDialog(
-                onDismiss = onDismiss,
-                isAudioProcessingAvailable = playbackState.isAudioProcessingAvailable,
-                metroEqContent = { close, searchAutoEq ->
-                    MetroEqSheet(
-                        onDismiss = close,
-                        initialAutoEqSearch = searchAutoEq,
-                        varispeed = Settings.shared.varispeed,
-                        isAudioProcessingAvailable = playbackState.isAudioProcessingAvailable,
-                    ) { onBack ->
-                        Column {
-                            if (!playbackState.isPitchProcessingAvailable) {
-                                Text(stringResource(Res.string.playback_pitch))
-                                Text(stringResource(Res.string.unavailable))
-                            }
-                            TempoPitchControls(
-                                speed = playbackState.playbackSpeed,
-                                pitch = playbackState.playbackPitch,
-                                onSpeedChange = controller::setPlaybackSpeed,
-                                onPitchChange = if (playbackState.isPitchProcessingAvailable) controller::setPlaybackPitch else null,
-                                speedEnabled = !inRoom,
-                                varispeed = Settings.shared.varispeed,
-                                onDone = onBack,
-                            )
-                        }
-                    }
-                },
-            )
-            return
-        }
         PopupVisibility(visible = showTempoPitch) {
             AlertDialog(
                 onDismissRequest = {
@@ -249,7 +212,7 @@ internal class MobilePlayerPlatform(
                     isLiked = uiState.isLiked,
                     isDisliked = SongLikeState.isDisliked(song.id),
                     isGuest = isGuest,
-                    onSuggestToHost = { listenTogether.suggestTrack(song) },
+                    onSuggestToHost = {},
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
                     onDislike = playerSession?.let { { it.toggleDislike(song) } },
@@ -439,7 +402,7 @@ internal class MobilePlayerPlatform(
                     onDismiss = onDismiss,
                     isLiked = isLiked,
                     isGuest = isListenTogetherGuest(),
-                    onSuggestToHost = { listenTogether.suggestTrack(song) },
+                    onSuggestToHost = {},
                     isDisliked = SongLikeState.isDisliked(song.id),
                     onLike = onLike,
                     onDislike = playerSession?.let { { it.toggleDislike(song) } },
@@ -471,7 +434,7 @@ internal class MobilePlayerPlatform(
     override fun prepareListenTogetherQueueImport(
         title: String,
         songs: List<SongItem>,
-    ) = listenTogether.prepareQueueImport(title, songs)
+    ) = Unit
 
     @Composable
     private fun MenuSheet(

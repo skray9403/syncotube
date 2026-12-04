@@ -220,7 +220,6 @@ internal fun TabletPlayerContent(
     showVideoSurface: Boolean = false,
     onOpenCast: () -> Unit,
     onClose: () -> Unit,
-    castState: CastState,
     showVideoButton: Boolean,
     isVideoModeActive: Boolean,
     isVideoModeResolving: Boolean,
@@ -364,7 +363,7 @@ internal fun TabletPlayerContent(
                                     Settings.shared.isPlayerCastButtonVisible
                                 ) {
                                     LandscapePlayerCastButton(
-                                        isCasting = castState.isConnected,
+                                        isCasting = false,
                                         buttonSize = topButtonSize,
                                         onClick = {
                                             hapticManager.perform(HapticEvent.PRESS)
@@ -385,8 +384,8 @@ internal fun TabletPlayerContent(
                                     onSeek = viewModel::seekToPosition,
                                     isLoading = uiState.isLyricsLoading,
                                     textColor = textBackgroundColor,
-                                    isCasting = castState.isConnected,
-                                    isBuffering = castState.isBuffering,
+                                    isCasting = false,
+                                    isBuffering = false,
                                     modifier = Modifier.fillMaxWidth().height(artworkSize),
                                 )
                                 if (showLyricsOffsetEditor) {
@@ -518,7 +517,7 @@ internal fun TabletPlayerContent(
                                     isPlaying = isPlaying,
                                     textBackgroundColor = textBackgroundColor,
                                     canSeek = !isListenTogetherGuest,
-                                    isCasting = castState.isConnected,
+                                    isCasting = false,
                                     songId = currentSong?.id,
                                     progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
                                     timerTextStyle = MaterialTheme.typography.labelLarge,
@@ -648,8 +647,8 @@ internal fun TabletPlayerContent(
                             onSeek = viewModel::seekToPosition,
                             isLoading = uiState.isLyricsLoading,
                             textColor = textBackgroundColor,
-                            isCasting = castState.isConnected,
-                            isBuffering = castState.isBuffering,
+                            isCasting = false,
+                            isBuffering = false,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -863,7 +862,6 @@ internal fun LandscapePlayerContent(
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
-    castState: CastState = CastState(),
     showVideoButton: Boolean = false,
     isVideoModeActive: Boolean = false,
     isVideoModeResolving: Boolean = false,
@@ -1204,8 +1202,8 @@ internal fun LandscapePlayerContent(
                                     onSeek = viewModel::seekToPosition,
                                     isLoading = uiState.isLyricsLoading,
                                     textColor = textBackgroundColor,
-                                    isCasting = castState.isConnected,
-                                    isBuffering = castState.isBuffering,
+                                    isCasting = false,
+                                    isBuffering = false,
                                 )
                             } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
                                 Box(
@@ -1439,7 +1437,7 @@ internal fun LandscapePlayerContent(
                                 isPlaying = isPlaying,
                                 textBackgroundColor = controlsColor,
                                 canSeek = !isListenTogetherGuest,
-                                isCasting = castState.isConnected,
+                                isCasting = false,
                                 songId = currentSong?.id,
                                 progressColor = controlsColor.takeIf { isClassic },
                                 timerTextStyle = MaterialTheme.typography.labelLarge,
