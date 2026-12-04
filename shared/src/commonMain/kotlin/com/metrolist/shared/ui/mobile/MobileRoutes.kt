@@ -1,6 +1,5 @@
 package com.metrolist.shared.ui.mobile
 
-import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BuiltinPlaylist
@@ -188,7 +187,6 @@ internal fun resolveMobilePodcastBrowseLink(value: String): MobileRoute.Podcast?
 }
 
 internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
-    parseListenTogetherInvitation(callback)?.let { return MobileDeepLink.Destination(MobileRoute.ListenTogether(it)) }
     resolveMobilePodcastBrowseLink(callback)?.let { return MobileDeepLink.Destination(it) }
     val uri = runCatching { Url(callback.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
     val path = uri?.encodedPath?.trim('/') ?: callback.removePrefix("metrolist://").substringBefore('?').trim('/')

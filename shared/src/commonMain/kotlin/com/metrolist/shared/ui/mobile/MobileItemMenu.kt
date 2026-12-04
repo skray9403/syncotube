@@ -29,8 +29,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.listentogether.ListenTogetherManager
-import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem

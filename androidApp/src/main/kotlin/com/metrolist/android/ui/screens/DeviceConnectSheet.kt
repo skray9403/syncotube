@@ -38,7 +38,6 @@ import com.metrolist.android.nectarcast.NectarCastSection
 import com.metrolist.android.nectarcast.NectarPeer
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.settings.DeviceConnectSettingsHost
@@ -53,7 +52,6 @@ fun PlayerDeviceConnectSheet(
     onNavigateToIntegrations: () -> Unit,
 ) {
     val playerConnection = LocalPlayerConnection.current
-    val castState = playerConnection?.castState?.collectAsState()?.value ?: CastState()
     val castDevices =
         playerConnection
             ?.castDevices
@@ -163,7 +161,6 @@ fun PlayerDeviceConnectSheet(
             ConnectedDevicesContent(
                 modifier = Modifier.weight(1f),
                 devices = castDevices,
-                castState = castState,
                 onDeviceClick = { playerConnection?.castTo(it) },
                 onDisconnectCast = { playerConnection?.disconnectCast() },
                 deviceState = state,

@@ -31,8 +31,6 @@ import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.unavailable
-import com.metrolist.shared.listentogether.ListenTogetherManager
-import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.settings.BlockedContent
@@ -46,13 +44,10 @@ import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.rememberModalSheetState
-import com.metrolist.shared.ui.equalizer.EqualizerDialog
-import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
-import com.metrolist.shared.ui.menu.equalizerMenuAction
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
@@ -272,17 +267,8 @@ internal class MobilePlayerPlatform(
                     onAltShare = { viewModel.copySongLink() },
                     isPlayerMenu = true,
                     onShowDetails = onShowSongDetails,
-                    additionalActions =
-                        extraActions +
+                    additionalActions = extraActions + emptyList<com.metrolist.shared.ui.menu.MenuAction>() +
                             listOfNotNull(
-                                equalizerMenuAction(
-                                    onOpen = {
-                                        scope.launch {
-                                            if (menuSheetState.hide()) showEqualizer = true
-                                        }
-                                    },
-                                    showDescription = false,
-                                ),
                                 tempoPitchMenuAction(varispeed = Settings.shared.varispeed) { showTempoPitch = true },
                                 playerSession?.takeUnless { isGuest }?.let {
                                     PlayerMenuAction(

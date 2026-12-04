@@ -1,7 +1,6 @@
 package com.metrolist.shared.utils
 
 import com.metrolist.innertubex.utils.YouTubeUrlParser
-import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.mobile.resolveMobileDeepLink
 import com.russhwolf.settings.MapSettings
@@ -164,19 +163,6 @@ class YouTubeUrlParsingTest {
     fun parsesMetrolistCustomSchemeNineDigitId() {
         val parsed = parseYouTubeUrl("metrolist://watch?v=123456789")
         assertEquals("123456789", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parsed).id)
-    }
-
-    @Test
-    fun extractsListenTogetherRoomCodes() {
-        assertEquals("LISTENTOGETHERID", extractListenTogetherRoomCode("metrolist://party?r=listentogetherid"))
-        assertEquals("LISTENTOGETHERID", extractListenTogetherRoomCode("https://metrolist.cc/party?r=listentogetherid"))
-        assertEquals("ROOM1234", extractListenTogetherRoomCode("metrolist://party?r=ROOM1234"))
-        assertEquals("ROOM1234", extractListenTogetherRoomCode("metrolist://listen?code=ROOM1234"))
-        assertEquals("ROOM1234", extractListenTogetherRoomCode("https://metrolist.cc/listen?code=ROOM1234"))
-        assertEquals("ROOM1234", extractListenTogetherRoomCode("metrolist://listen-together/ROOM1234"))
-        assertTrue(isListenTogetherUrl("metrolist://party?r=listentogetherid"))
-        assertNull(extractListenTogetherRoomCode("https://example.com/party?r=listentogetherid"))
-        assertNull(extractListenTogetherRoomCode("not a url"))
     }
 
     @Test

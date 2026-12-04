@@ -1,7 +1,5 @@
 package com.metrolist.shared.ui.playback
 
-import com.metrolist.shared.cast.CastDevice
-import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
@@ -107,8 +105,6 @@ class PlaybackControllerPlayerSession(
     override val currentPlaybackResource = derive { it.currentPlaybackResource }
     override val videoPlaybackResource = derive { it.videoPlaybackResource }
     override val sleepTimerState: StateFlow<SleepTimerState> = derive { it.sleepTimerState }
-    override val castDevices: StateFlow<List<CastDevice>> = derive { it.castDevices }
-    override val castState: StateFlow<CastState> = derive { it.castState }
 
     init {
         scope.launch {
@@ -282,7 +278,6 @@ class PlaybackControllerPlayerSession(
 
     override fun stopCastDiscovery() = controller.stopCastDiscovery()
 
-    override fun castTo(device: CastDevice) = controller.castTo(device)
 
     override fun disconnectCast() = controller.disconnectCast()
 }
