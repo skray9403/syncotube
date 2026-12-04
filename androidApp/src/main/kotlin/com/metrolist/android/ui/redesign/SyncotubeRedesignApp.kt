@@ -75,6 +75,11 @@ import androidx.compose.ui.util.lerp
 import androidx.core.view.WindowCompat
 import coil3.imageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlaylistAdder
+import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
@@ -434,17 +439,25 @@ fun SyncotubeRedesignApp(
         libraryState.items.filterIsInstance<SongItem>().count { it.isAvailableOffline(cachedSongIds) }
     }
 
-    CompositionLocalProvider(
-        LocalPlayerConnection provides playerConnection,
-        LocalMiniPlayerBottomInset provides 120.dp,
+    SyncotubeDesignLabTheme(
+        language = prefs.activeLanguage,
+        themeMode = prefs.themeMode,
+        seedIndex = prefs.seedIndex,
+        colorSource = prefs.colorSource,
+        albumPrimary = albumPrimary,
+        albumSecondary = albumSecondary,
     ) {
-        SyncotubeDesignLabTheme(
-            language = prefs.activeLanguage,
-            themeMode = prefs.themeMode,
-            seedIndex = prefs.seedIndex,
-            colorSource = prefs.colorSource,
-            albumPrimary = albumPrimary,
-            albumSecondary = albumSecondary,
+        val addToPlaylist = rememberSongsPlaylistAdder(database) { completion ->
+            val suffix = if (completion.count == 1) "song" else "songs"
+            toastMsg = "Added ${completion.count} $suffix to ${completion.playlistName}"
+        }
+        CompositionLocalProvider(
+            LocalPlayerConnection provides playerConnection,
+            LocalPlayerSession provides playerConnection,
+            LocalPlaybackController provides playbackController,
+            LocalDownloadedSongIds provides cachedSongIds,
+            LocalMiniPlayerBottomInset provides 120.dp,
+            LocalPlaylistAdder provides addToPlaylist,
         ) {
             val tokens = LocalLanguageTokens.current
             val homeScroll = rememberScrollState()
