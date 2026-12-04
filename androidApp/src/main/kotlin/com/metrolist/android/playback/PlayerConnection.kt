@@ -490,7 +490,7 @@ class PlayerConnection(
         _repeatMode.value = service.repeatMode.value
         scope.launch {
             player.isPlaying.collect {
-                if (!_castState.value.isConnected) _isPlaying.value = it
+                _isPlaying.value = it
             }
         }
         scope.launch {
@@ -498,7 +498,7 @@ class PlayerConnection(
         }
         scope.launch {
             player.volume.collect {
-                if (!_castState.value.isConnected) _volume.value = it
+                _volume.value = it
             }
         }
         scope.launch {
@@ -509,7 +509,7 @@ class PlayerConnection(
         }
         scope.launch {
             combine(player.currentSong, player.currentPosition, player.duration, player.bufferedPosition) { _, _, _, _ ->
-                if (!_castState.value.isConnected) {
+                if (true) {
                     _currentSong.value = player.currentSong.value
                     _currentPosition.value = player.currentPosition.value
                     _duration.value = player.duration.value
@@ -1230,7 +1230,7 @@ class PlayerConnection(
         playNext: Boolean = false,
     ) {
         if (deferUntilConnected { addDownloadedAlbumToQueue(songs, downloadedSongIds, playNext) }) return
-        val remotePlayback = _castState.value.isConnected || AndroidDeviceConnect.manager.remote.willStartRemotePlayback
+        val remotePlayback = AndroidDeviceConnect.manager.remote.willStartRemotePlayback
         addToQueue(downloadedAlbumQueueSongs(songs, downloadedSongIds, remotePlayback), playNext)
     }
 
