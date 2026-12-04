@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
-import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DcSyncState
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
@@ -76,9 +75,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ConnectedDevicesContent(
-    devices: List<CastDevice>,
-    castState: CastState,
-    onDeviceClick: (CastDevice) -> Unit,
+    devices: List<Any>,
+    onDeviceClick: (Any) -> Unit,
     onDisconnectCast: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,

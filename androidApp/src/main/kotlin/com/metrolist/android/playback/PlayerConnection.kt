@@ -14,8 +14,6 @@ import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.deviceconnect.toDeviceConnectRepeatMode
 import com.metrolist.android.models.decodePersistPlayerState
 import com.metrolist.shared.api.PlaylistPage
-import com.metrolist.shared.cast.CastDevice
-import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcSyncError
@@ -301,11 +299,6 @@ class PlayerConnection(
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     override val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
 
-    private val _castDevices = MutableStateFlow<List<CastDevice>>(emptyList())
-    override val castDevices: StateFlow<List<CastDevice>> = _castDevices.asStateFlow()
-
-    private val _castState = MutableStateFlow(CastState())
-    override val castState: StateFlow<CastState> = _castState.asStateFlow()
 
     val audioSessionId: Int
         get() = musicService?.player?.getAudioSessionId() ?: 0
