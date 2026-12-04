@@ -54,7 +54,7 @@ object PearAudioEnhancements {
     }
 }
 
-class SleepTimerController(
+class PearSleepTimerController(
     private val scope: CoroutineScope,
     private val onTimerExpired: () -> Unit,
 ) {
