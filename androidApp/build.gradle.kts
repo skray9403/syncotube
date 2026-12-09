@@ -264,7 +264,7 @@ android {
         applicationId = "com.metrolist.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 155
+        versionCode = maxOf(155, System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(155) ?: 155)
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -284,6 +284,18 @@ android {
             storePassword.isNotBlank() &&
             keyAliasName.isNotBlank() &&
             keyPasswordVal.isNotBlank()
+
+    signingConfigs {
+        getByName("debug") {
+            val fixedDebugKeystore = file("debug.keystore")
+            if (fixedDebugKeystore.exists()) {
+                storeFile = fixedDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
 
     if (hasReleaseSigning) {
         signingConfigs {
