@@ -163,11 +163,11 @@ fun ExpressiveBottomChrome(
             }
         }
 
+        val modeFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         AnimatedContent(
             targetState = Pair(mode, isNavExpanded && mode == ExpressiveBottomMode.ROOT_DEFAULT),
             transitionSpec = {
-                fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) togetherWith
-                    fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+                fadeIn(modeFadeSpec) togetherWith fadeOut(modeFadeSpec)
             },
             label = "bottom_bar_mode_transition",
         ) { (targetMode, expandedToolbar) ->

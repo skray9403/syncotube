@@ -96,11 +96,12 @@ fun SyncotubeExpressiveTheme(
         }
     }
 
-    val animatedScheme = animateColorScheme(baseScheme)
+    val motionScheme = MotionScheme.expressive()
+    val animatedScheme = animateColorScheme(baseScheme, motionScheme = motionScheme)
 
     MaterialExpressiveTheme(
         colorScheme = animatedScheme,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = motionScheme,
         shapes = MetrolistShapes,
         typography = ExpressiveTypography,
         content = content,
