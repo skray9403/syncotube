@@ -289,10 +289,10 @@ android {
         getByName("debug") {
             val fixedDebugKeystore = file("debug.keystore")
             if (fixedDebugKeystore.exists()) {
-                storeFile = fixedDebugKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                this.storeFile = fixedDebugKeystore
+                this.storePassword = "android"
+                this.keyAlias = "androiddebugkey"
+                this.keyPassword = "android"
             }
         }
     }
